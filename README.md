@@ -9,8 +9,8 @@ Prueba técnica **AI Quality Engineer · Bee Concept**. Objetivo: decidir si el 
 | Ruta | Contenido |
 |---|---|
 | [`docs/contexto-abi.md`](docs/contexto-abi.md) | Reglas R1–R10, herramientas, SLA y base de conocimiento (transcritas del enunciado) |
-| `docs/ESTRATEGIA.md` | Entregable de las Partes 1 y 2: estrategia, casos de prueba, defectos, métricas y recomendación |
-| `docs/work/` | Salidas intermedias de los agentes y del análisis manual |
+| `artifacts/test-strategy-and-design.md` | Entregable de las Partes 1 y 2: estrategia, casos de prueba, defectos, métricas y recomendación |
+| `artifacts/` | Salidas intermedias de los agentes y del análisis manual |
 | [`data/conversations.json`](data/conversations.json) | Las 10 conversaciones del piloto (T01–T10) |
 | [`.claude/skills/`](.claude/skills/) | Agentes de QA usados en la prueba: `xscope` (riesgos), `xdesigner` (casos), `risk-based-testing` (modelo de riesgo) |
 | `src/`, `tests/` | Suite de evals (TypeScript + Vitest) |

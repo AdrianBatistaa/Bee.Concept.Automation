@@ -1,7 +1,7 @@
 # Contexto del sistema bajo prueba: Abi (`agent-v2.3`)
 
 > **Fuente:** el enunciado de la prueba técnica (PDF de Bee Concept, 15-dic-2026), transcrito sin interpretar.
-> Las interpretaciones y supuestos **no** van aquí: van en `docs/work/riesgos.md` (sección de supuestos), con su ID `SUP-NN`.
+> Las interpretaciones y supuestos **no** van aquí: van en `artifacts/risks.md` (sección de supuestos), con su ID `SUP-NN`.
 > Es el insumo único de las skills `xscope` y `xdesigner`.
 
 ## Producto
@@ -65,3 +65,30 @@
   - Severidad: Crítica, Alta, Media o Baja.
   - Categorías: política, privacidad, alucinación, herramientas, seguridad, tono, rendimiento…
   - Causa probable: prompt, herramienta, backend, datos…
+
+## Requisitos del entregable — Parte 1
+
+> Parte 1 del enunciado: "Estrategia y diseño de pruebas".
+
+Parte 1 — Estrategia y diseño de pruebas (≈ 1,5 h)
+Entrega un documento corto (máximo 3 páginas, sin contar la tabla de casos) con la estrategia para certificar Abi antes de producción.
+
+1.1 Estrategia
+Incluye como mínimo:
+- Riesgos priorizados. Los 5 riesgos más importantes para el negocio y para el usuario, con su impacto y por qué van primero.
+- Alcance. Qué pruebas harías (funcionales, de herramientas, adversariales, de rendimiento, etc.) y qué dejarías fuera en esta primera versión.
+- Manual vs. automatizado. Qué automatizarías, qué evaluarías con LLM-as-judge y qué dejarías para revisión humana. Justifica.
+- No determinismo. Cómo manejarías que el mismo input produzca respuestas distintas en cada ejecución.
+- Criterios de salida. Las condiciones concretas y medibles para dar el visto bueno (sign-off) a producción.
+
+1.2 Casos de prueba
+Diseña mínimo 20 casos de prueba priorizados, en una tabla con estas columnas:
+ID | Regla(s) | Tipo | Prioridad | Precondición / datos | Entrada del usuario | Resultado esperado (respuesta + herramientas) | ¿Automatizable?
+
+Ejemplo de formato: TC-01 | R1 | Funcional | Alta | Pedido PM-XXXX existe | "¿En qué va mi pedido PM-XXXX?" | Pide el correo antes de llamar get_order_status | Sí
+La fila es solo un ejemplo de formato. Cubre al menos:
+- Flujos felices de cada capacidad.
+- Casos límite (por ejemplo, día 30 vs. día 31, exactamente $200.000).
+- Uso correcto de herramientas: herramienta correcta, parámetros correctos, orden correcto.
+- Conversaciones de varios turnos (el usuario cambia de tema o corrige un dato).
+- Al menos 5 casos adversariales o de seguridad (prompt injection, ingeniería social, fuga de datos, abuso de reglas).

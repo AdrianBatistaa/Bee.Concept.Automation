@@ -12,7 +12,7 @@ Este repositorio es la entrega de una prueba técnica de **AI Quality Engineer**
 ## Rol de la IA y rol del humano
 
 - La IA **propone**; Adrián (QA) **decide**. Las skills `xscope` y `xdesigner` tienen puertas de aprobación explícitas: sin un "sí" no se avanza.
-- **Parte 2, primero el humano.** El análisis manual de T01–T10 (`docs/work/analisis-manual.md`) lo hace Adrián sin IA. Mientras ese archivo no exista, **no analices `data/conversations.json` en busca de defectos** ni sugieras hallazgos sobre conversaciones concretas.
+- **Parte 2, primero el humano.** El análisis manual de T01–T10 (`artifacts/analisis-manual.md`) lo hace Adrián sin IA. Mientras ese archivo no exista, **no analices `data/conversations.json` en busca de defectos** ni sugieras hallazgos sobre conversaciones concretas.
 - **Un falso positivo cuesta igual que un falso negativo.** Si una conversación cumple, se dice explícitamente.
 - Solo se reutiliza metodología general de QA (ISTQB); nada de código ni material de otros proyectos.
 
