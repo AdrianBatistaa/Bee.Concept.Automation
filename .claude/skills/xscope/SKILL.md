@@ -133,7 +133,7 @@ Resumen del registro de revisión (insumo para las columnas del QA): aceptado n 
 ```
 
 ## Modo actualización
-Si `artifacts/risks.md` existe: muestra qué cambia y por qué, y actualiza solo eso tras confirmación. Si existe `artifacts/analisis-manual.md` (el análisis del piloto hecho por el QA), recalcula la probabilidad sumando la señal "defecto observado en el piloto" **solo** con los defectos que el QA registró, citando su ID. Nada se borra: lo que deja de aplicar se marca `descartado: {motivo}`. Un documento aprobado que cambia vuelve a `Estado: borrador` hasta una nueva aprobación.
+Si `artifacts/risks.md` existe: muestra qué cambia y por qué, y actualiza solo eso tras confirmación. Si existe `artifacts/pilot-analysis.md` (el análisis del piloto aprobado por el QA), recalcula la probabilidad sumando la señal "defecto observado en el piloto" **solo** con los defectos que el QA registró, citando su ID. Nada se borra: lo que deja de aplicar se marca `descartado: {motivo}`. Un documento aprobado que cambia vuelve a `Estado: borrador` hasta una nueva aprobación.
 
 ## Autoverificación (antes de cada aprobación)
 

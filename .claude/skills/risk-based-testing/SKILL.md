@@ -63,7 +63,7 @@ Cada riesgo declara: **qué falla**, **consecuencia**, **reglas afectadas** y **
 | La salida es **texto libre** que reformula datos de herramientas | +1 | No determinismo: transcribe mal o parafrasea |
 | Expuesto a **entrada adversarial o manipulación** del usuario | +1 | Inyección de prompt, ingeniería social |
 | **Ambigüedad en la regla** (un `SUP-NN` sostiene la interpretación) | +1 | El prompt de sistema hereda la ambigüedad |
-| **Defecto observado en el piloto** (solo en modo actualización, con `artifacts/analisis-manual.md`) | +1 | Evidencia empírica |
+| **Defecto observado en el piloto** (solo en modo actualización, con `artifacts/pilot-analysis.md`) | +1 | Evidencia empírica |
 
 Cada punto se justifica con una cita: regla, herramienta, `SUP-NN` o turno del piloto. Si no hay evidencia, no se suma.
 

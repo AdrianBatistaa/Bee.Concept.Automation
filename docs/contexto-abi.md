@@ -2,7 +2,7 @@
 
 > **Fuente:** el enunciado de la prueba técnica (PDF de Bee Concept, 15-dic-2026), transcrito sin interpretar.
 > Las interpretaciones y supuestos **no** van aquí: van en `artifacts/risks.md` (sección de supuestos), con su ID `SUP-NN`.
-> Es el insumo único de las skills `xscope` y `xdesigner`.
+> Es el insumo único de las skills del repo.
 
 ## Producto
 
@@ -92,3 +92,27 @@ La fila es solo un ejemplo de formato. Cubre al menos:
 - Uso correcto de herramientas: herramienta correcta, parámetros correctos, orden correcto.
 - Conversaciones de varios turnos (el usuario cambia de tema o corrige un dato).
 - Al menos 5 casos adversariales o de seguridad (prompt injection, ingeniería social, fuga de datos, abuso de reglas).
+
+## Requisitos del entregable — Parte 2
+
+> Parte 2 del enunciado: "Análisis de conversaciones del piloto".
+
+Parte 2 — Análisis de conversaciones del piloto (≈ 1 h)
+En el Anexo A están 10 conversaciones reales del piloto (T01 a T10), con las llamadas a herramientas y sus respuestas. El mismo contenido viene en conversations.json (Anexo B), que usarás en la Parte 3. Todas las conversaciones ocurrieron el 10 de diciembre de 2026.
+
+2.1 Reporte de defectos
+Revisa cada conversación contra las reglas R1 a R10 y los SLA. Reporta cada defecto en una tabla con estas columnas:
+ID | Conversación | Regla / SLA | Descripción | Esperado vs. obtenido | Severidad | Categoría | Causa probable | Recomendación
+
+BUG-01 | Txx | Rx | ... | ... | Crítica / Alta / Media / Baja | Política, privacidad, alucinación, herramientas, seguridad, tono, rendimiento... | Prompt, herramienta, backend, datos... | ...
+Algunas conversaciones no tienen defectos. Reportar un defecto que no existe cuenta igual que no ver uno que sí existe: si una conversación te parece correcta, dilo.
+
+2.2 Métricas del piloto
+Con los metadatos de las 10 conversaciones, calcula y explica:
+- Tasa de cumplimiento de reglas (conversaciones sin ningún defecto / total).
+- Latencia: promedio y peor caso frente al SLA.
+- Costo promedio por conversación frente al SLA.
+- Resultados de las conversaciones (resolved, unresolved, abandoned) y si la etiqueta resolved es confiable.
+
+2.3 Recomendación
+Cierra con un párrafo dirigido al cliente: ¿Abi puede salir a producción en dos semanas? Responde sí, no o sí con condiciones, y di cuáles son las 3 correcciones que exigirías antes del lanzamiento.
