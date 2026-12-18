@@ -116,3 +116,37 @@ Con los metadatos de las 10 conversaciones, calcula y explica:
 
 2.3 Recomendación
 Cierra con un párrafo dirigido al cliente: ¿Abi puede salir a producción en dos semanas? Responde sí, no o sí con condiciones, y di cuáles son las 3 correcciones que exigirías antes del lanzamiento.
+
+## Requisitos del entregable — Parte 3
+
+> Parte 3 del enunciado: "Evals y automatización".
+
+Parte 3 — Evals y automatización (≈ 2,5 h)
+Construye en un repositorio de GitHub una pequeña suite de evaluación que lea conversations.json y diga qué conversaciones cumplen las reglas. La idea es que el equipo pueda correrla en cada nueva versión del agente.
+
+3.1 Validaciones deterministas (obligatorio)
+Implementa en Python o TypeScript validaciones automáticas, sin LLM, para las reglas que se puedan verificar con código. Como mínimo:
+- R1: no hay get_order_status sin un verify_customer exitoso previo para ese mismo pedido.
+- R3 y R5: cada create_return respeta la ventana de 30 días y el umbral de $200.000.
+- R6: si el usuario pide una persona, aparece escalate_to_human.
+- R8: los montos que Abi menciona en su respuesta coinciden con los que devolvió la herramienta.
+- SLA: latencia máxima y costo dentro de los umbrales.
+Cada validación debe tener pruebas unitarias propias, con al menos un caso que pasa y uno que falla.
+
+3.2 LLM-as-judge (obligatorio el diseño, opcional la ejecución)
+Algunas reglas no se pueden verificar con código: fundamentación en la base de conocimiento (R7), confidencialidad (R9), idioma y tono (R10).
+- Escribe el prompt del juez y su rúbrica, con escala y salida en JSON.
+- Explica cómo validarías que el juez es confiable (por ejemplo, comparándolo con etiquetas humanas).
+- Si quieres, ejecútalo con el proveedor de LLM que prefieras. No es obligatorio: también puedes dejar un modo simulado (mock). No incluyas llaves de API en el repositorio.
+
+3.3 Reporte
+La suite genera un reporte (JSON, Markdown o HTML) con el resultado por conversación y por regla, la tasa de cumplimiento y las métricas de latencia y costo.
+
+3.4 Integración continua
+Incluye un workflow de GitHub Actions que corra las pruebas unitarias y la suite, y que falle si se rompe una regla de severidad crítica.
+
+3.5 README
+- Cómo instalar y correr todo con un solo comando.
+- Decisiones de diseño y supuestos.
+- Limitaciones y qué harías con más tiempo.
+- Un enlace a la bitácora de IA (AI_LOG.md).
