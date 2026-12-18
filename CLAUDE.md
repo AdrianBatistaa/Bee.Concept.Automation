@@ -1,6 +1,6 @@
 # CLAUDE.md: reglas de trabajo con IA en este repositorio
 
-Este repositorio es la entrega de una prueba técnica de **AI Quality Engineer**: certificar el agente **Abi `agent-v2.3`** antes de producción. Claude Code lo carga en cada sesión. Estas reglas son parte de la evidencia de uso de IA (`ai-evidence/config/`).
+Este repositorio es la entrega de una prueba técnica de **AI Quality Engineer**: certificar el agente **Abi `agent-v2.3`** antes de producción. Claude Code lo carga en cada sesión. Estas reglas son parte de la evidencia de uso de IA; su historial está en git.
 
 ## Fuente de verdad
 

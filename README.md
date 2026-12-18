@@ -16,7 +16,7 @@ Prueba técnica **AI Quality Engineer · Bee Concept**. Objetivo: decidir si el 
 | `src/`, `tests/` | Suite de evals (TypeScript + Vitest) |
 | `e2e/` | Bonus: prueba de interfaz con Playwright sobre un widget de chat simulado |
 | [`AI_LOG.md`](AI_LOG.md) | Bitácora de uso de IA |
-| [`ai-evidence/`](ai-evidence/) | Configuración y evidencia del uso de IA |
+| [`ai-evidence/sessions/`](ai-evidence/sessions/) | Evidencia del uso de IA (sesiones exportadas de Claude Code), enlazadas desde `AI_LOG.md` |
 
 ## Bitácora de IA
 
