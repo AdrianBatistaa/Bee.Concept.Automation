@@ -70,7 +70,7 @@ Propón, sin escribir código todavía:
 
 | Ruta | Contenido |
 |---|---|
-| `run.py` | Comando único: instala dependencias, corre `pytest` y luego la suite |
+| `run.py` | Punto de entrada único, multiplataforma, solo librería estándar: instala, prueba, evalúa y resume; opciones `--check`, `--open` y `--clean` |
 | `src/abi_evals/rules.py` | Catálogo único de reglas |
 | `src/abi_evals/loader.py` | Lectura y validación de un archivo con el formato de `conversations.json` |
 | `src/abi_evals/validators.py` | Validadores deterministas, una función por regla |
@@ -86,12 +86,24 @@ Propón, sin escribir código todavía:
 | `reports/` | Salida de la suite (ya está en `.gitignore`) |
 | `artifacts/eval-design.md` | Diseño, supuestos, esquema del reporte y registro de revisión del QA |
 
-**1.2 Comando único:** `python run.py`, igual en Windows (incluida PowerShell 5.1, que no admite `&&`) y en Linux. `run.py` usa solo la librería estándar y, con `subprocess` y `sys.executable`:
-1. instala `requirements.txt` (`python -m pip install -r requirements.txt`);
-2. corre `pytest`;
-3. corre la suite (`python -m abi_evals`), pasándole los argumentos que reciba (`--input`, `--out`, `--judge`).
+**1.2 Punto de entrada único: `run.py`.** Se escribe desde cero, usa solo la librería estándar (`argparse`, `subprocess`, `sys`, `os`, `shutil`, `pathlib`, `webbrowser`) y funciona igual en Windows (incluida PowerShell 5.1, que no admite `&&`), Linux y la CI. **No tiene menú interactivo:** todo se controla con argumentos. Llama a Python con `sys.executable` y fuerza la salida en UTF-8. Las opciones son excluyentes entre sí:
 
-Se detiene en el primer paso que falle y devuelve su código de salida.
+| Comando | Qué hace | Código de salida |
+|---|---|---|
+| `python run.py` | 1. Comprueba Python ≥ 3.12. 2. `pip install -r requirements.txt`. 3. Corre `pytest`. 4. Corre la suite (`python -m abi_evals`), pasándole `--input`, `--out` y `--judge` si los recibe. 5. Imprime el resumen final. Se detiene en el primer paso que falle (1 a 3) | el de la suite (`0`, `1` o `2`); si falla un paso anterior, el de ese paso |
+| `python run.py --check` | Diagnóstico sin instalar ni ejecutar nada: versión de Python frente a 3.12, dependencias de `requirements.txt` instaladas o no, y cada variable del juez de `.env.example` como `presente` o `ausente`. **Nunca imprime valores** | `0` si Python y las dependencias están bien; `1` si no. Las variables del juez solo informan (el modo `mock` no las necesita) |
+| `python run.py --open` | Abre `{--out}/report.html` (por defecto `reports/report.html`) en el navegador con `webbrowser`. Si no existe, lo dice y sugiere `python run.py` | `0` si lo abre; `2` si no existe |
+| `python run.py --clean` | Borra `reports/`, `.pytest_cache/` y las carpetas `__pycache__/`. Solo rutas resueltas dentro de la raíz del repo; **nunca** toca `artifacts/`, `data/` ni los archivos fuente de `src/`. Lista lo que borró | `0` |
+
+Resumen final de `python run.py`:
+
+```
+Pruebas unitarias: n pasan / n
+Tasa de cumplimiento determinista: n % (n/N conversaciones)
+Violaciones críticas: n ({regla} en T.., …)
+Reporte: reports/report.html · reports/report.json · reports/report.md
+Código de salida: {0 | 1 | 2}
+```
 
 **1.3 CLI y códigos de salida**
 - `--input` acepta cualquier archivo con el formato de `conversations.json` (por defecto `data/conversations.json`). Valida los campos que usa; si falta uno, sale con código 2 y nombra la conversación y el campo.
@@ -131,7 +143,7 @@ Agrega los que encuentres (p. ej. R5 con `amount_cop` exactamente 200.000; R6 co
 
 Escribe `artifacts/eval-design.md` con `Estado: borrador` y las secciones 1.1 a 1.6. Autoverificación contra 3.1–3.5 (qué cubre el diseño y qué queda para las puertas siguientes).
 
-Pregunta: `¿Confirmas estructura, comando, catálogo, reglas críticas, opción de métricas (A/B) y supuestos? (sí / cambiar SUP-NN: … / ajustar {sección}: …)`
+Pregunta: `¿Confirmas estructura, run.py y sus opciones, catálogo, reglas críticas, opción de métricas (A/B) y supuestos? (sí / cambiar SUP-NN: … / ajustar {sección}: …)`
 
 ### Paso 2: Validadores deterministas (3.1) → PUERTA 2
 
@@ -206,18 +218,18 @@ Pregunta: `¿Apruebas el prompt, la rúbrica, el modo mock y el plan de confiabi
 
 **4.2 CI** en `.github/workflows/evals.yml`:
 - Disparadores: `push` y `pull_request`.
-- Pasos: instalar Python → `python run.py --judge mock` (instala, corre `pytest` y la suite) → publicar `report.md` en el resumen del job → subir `report.html` (y `report.json`) como artefacto con `if: always()`.
+- Pasos: instalar Python ≥ 3.12 → `python run.py --check` → `python run.py --judge mock` (instala, corre `pytest` y la suite, e imprime el resumen final) → publicar `report.md` en el resumen del job → subir `report.html` (y `report.json`) como artefacto con `if: always()`.
 - **Falla si se rompe una regla de severidad crítica** (código de salida 1 de la suite).
 - **Sobre los datos del piloto la CI sale en rojo; es lo esperado**, porque el piloto tiene violaciones críticas aprobadas. Se documenta en el README y en el resumen del job.
 - Sin secretos: el juez real no corre en la CI.
 
 **4.3 README** (reemplaza el actual y corrige lo que ya no aplica, como "TypeScript + Vitest" y `e2e/`), con los 4 ítems literales de 3.5:
-- Cómo instalar y correr todo con un solo comando (`python run.py`).
+- Cómo instalar y correr todo con un solo comando (`python run.py`), con la tabla de las 4 opciones (`python run.py`, `--check`, `--open`, `--clean`), el requisito de Python ≥ 3.12 y los códigos de salida.
 - Decisiones de diseño y supuestos (con sus `SUP-NN`).
 - Limitaciones y qué harías con más tiempo (incluye la Parte 4: red teaming, `tests/e2e/` con Playwright y monitoreo desde `report.json`).
 - Un enlace a la bitácora de IA ([AI_LOG.md](AI_LOG.md)).
 
-Ejecuta `python run.py` de punta a punta, muestra la salida y el código de salida, y presenta la autoverificación completa.
+Ejecuta `python run.py --check`, `python run.py` y `python run.py --clean` (y después `python run.py` otra vez para regenerar el reporte); muestra la salida y el código de salida de cada uno, y presenta la autoverificación completa. `--open` no se ejecuta en la sesión (abre una ventana): verificas su código.
 
 Pregunta: `¿Apruebas reporte, CI y README? (sí / agregar … / quitar … / ajustar {sección}: …)`. Con un "sí" explícito, cambia `artifacts/eval-design.md` a `Estado: aprobado` y DETENTE.
 
@@ -251,7 +263,9 @@ Si `src/abi_evals/` o `artifacts/eval-design.md` existen: muestra qué cambia y 
 | 3.3 Reporte por conversación y por regla, cumplimiento, latencia y costo | `report.json`, `report.md`, `report.html`; la tasa se llama "determinista" y explica la diferencia con la de la Parte 2 | ejecución + lectura |
 | 3.4 Workflow con pruebas unitarias y suite; falla con regla crítica | `evals.yml`; código de salida 1 con violación crítica | lectura + ejecución |
 | 3.5 README con los 4 ítems y enlace a `AI_LOG.md` | lectura de los 4 ítems | lectura |
-| Comando único sin `&&` | `python run.py` funciona en PowerShell 5.1 | ejecución |
+| Comando único sin `&&` | `python run.py` funciona en PowerShell 5.1 y en la CI, sin menú interactivo | ejecución |
+| `run.py` con las 4 opciones | `--check` no imprime valores de variables; `--clean` no toca `artifacts/`, `data/` ni fuentes de `src/`; el resumen final trae los 4 datos; sale con el código de la suite | ejecución + lectura |
+| README documenta las 4 opciones de `run.py` | lectura | lectura |
 | Catálogo único | ningún umbral ni severidad fuera de `rules.py` (salvo los de la lógica de métricas reutilizada) | búsqueda |
 | Sin lógica duplicada de métricas | importación, no copia; salida de `pilot_metrics.py` idéntica antes y después | búsqueda + ejecución |
 | Comparación con el golden set completa | coincidencias y diferencias en ambos sentidos | cruce |
