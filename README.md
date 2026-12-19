@@ -10,6 +10,15 @@ Prueba técnica **AI Quality Engineer · Bee Concept**. Objetivo: decidir si el 
 | Evaluar una nueva versión del agente | `python run.py --input <archivo>`, con un archivo con el formato de `conversations.json` | Lo mismo |
 | Reproducir el proceso de QA con IA | Las skills de [`.claude/skills/`](.claude/skills/), en orden: `/xscope` → `/xdesigner` (Parte 1), `/xaudit` (Parte 2), `/xeval` (Parte 3) | Claude Code |
 
+## Mapa de entregables
+
+| Parte | Entregable | Apoyo | Skill |
+|---|---|---|---|
+| 1 · Estrategia y diseño de pruebas | [`artifacts/test-strategy-and-design.md`](artifacts/test-strategy-and-design.md) | [`risks.md`](artifacts/risks.md) · [`test-cases.md`](artifacts/test-cases.md) · [`open-questions.md`](artifacts/open-questions.md) | `xscope` → `xdesigner` (+ `risk-based-testing`) |
+| 2 · Análisis de conversaciones del piloto | [`artifacts/pilot-analysis.md`](artifacts/pilot-analysis.md) | [`scripts/pilot_metrics.py`](scripts/pilot_metrics.py) | `xaudit` |
+| 3 · Evals y automatización | [`src/abi_evals/`](src/abi_evals/) · [`tests/`](tests/) · [`run.py`](run.py) · [`.github/workflows/evals.yml`](.github/workflows/evals.yml) | [`artifacts/eval-design.md`](artifacts/eval-design.md) | `xeval` |
+| Uso de IA | [`AI_LOG.md`](AI_LOG.md) | [`ai-evidence/`](ai-evidence/) · [`CLAUDE.md`](CLAUDE.md) | — |
+
 ## 1. Instalar y correr todo con un solo comando
 
 **Requisito:** Python ≥ 3.12. La única dependencia externa es `pytest` (el comando la instala).
@@ -35,6 +44,13 @@ Opciones de `python run.py`: `--input <archivo>` (cualquier archivo con el forma
 
 **Juez real (opcional, no corre en la CI):** define `ANTHROPIC_API_KEY` (y, si quieres, `ABI_JUDGE_MODEL`) como variables de entorno, siguiendo [`.env.example`](.env.example), y ejecuta `python run.py --judge real`. Sin la llave, la suite sale con código `2` y un mensaje claro. Nunca hay llaves en el repositorio.
 
+### Evaluar una conversación nueva
+
+1. Copia [`data/templates/conversacion-nueva.json`](data/templates/conversacion-nueva.json), pega la conversación y guárdala en UTF-8.
+2. Ejecuta `python run.py --input <archivo>`.
+3. Lee el veredicto en la consola y la evidencia por turno en `reports/report.html`. Código `0`: cumple · `1`: violación crítica · `2`: archivo inválido (nombra la conversación y el campo).
+4. R7, R9 y R10 quedan «○ No evaluada» con el juez en mock: revísalas a mano.
+
 ### Reporte
 
 Cada ejecución genera tres archivos desde el mismo resultado:
@@ -55,6 +71,7 @@ Cada ejecución genera tres archivos desde el mismo resultado:
 | [`.github/workflows/evals.yml`](.github/workflows/evals.yml) | CI: pruebas unitarias + suite en cada `push` y `pull_request` |
 | [`docs/contexto-abi.md`](docs/contexto-abi.md) | Reglas R1–R10, herramientas, SLA y base de conocimiento (transcritas del enunciado) |
 | [`data/conversations.json`](data/conversations.json) | Las 10 conversaciones del piloto (T01–T10); solo lectura |
+| [`data/templates/conversacion-nueva.json`](data/templates/conversacion-nueva.json) | Plantilla mínima para evaluar una conversación nueva |
 | [`artifacts/`](artifacts/) | Entregables: `test-strategy-and-design.md` (Parte 1), `pilot-analysis.md` (Parte 2), `eval-design.md` (Parte 3) y los insumos `risks.md`, `test-cases.md` y `open-questions.md` |
 | [`scripts/pilot_metrics.py`](scripts/pilot_metrics.py) | Métricas del piloto de la Parte 2 |
 | [`.claude/skills/`](.claude/skills/) | Agentes de QA usados en la prueba: `xscope`, `xdesigner`, `xaudit`, `xeval` y `risk-based-testing` |
