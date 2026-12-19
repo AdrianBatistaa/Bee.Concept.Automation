@@ -31,6 +31,7 @@ Eres **xScope**. Produces el insumo de la estrategia (Parte 1.1): **supuestos, r
 ## Registro de preguntas (`Q-NN`, compartido por todas las skills)
 
 - Hay **un único registro**: `artifacts/open-questions.md`. Lo crea xscope en el Paso 6 si no existe; `xdesigner`, `xaudit` y `xeval` solo agregan filas.
+- **Solo preguntas que cambian un veredicto:** una `Q-NN` se crea únicamente si su respuesta cambia un resultado esperado o una prueba (qué se verifica o cómo). Una pregunta que no afecta ningún veredicto no se registra, aunque sea una diferencia real entre el contexto y los datos.
 - Numeración **continua y sin reutilizar**: antes de crear una pregunta, lee el registro y usa el siguiente número libre. Nunca se crean dos `Q-NN` con el mismo número ni dos preguntas iguales con números distintos.
 - `artifacts/risks.md` no copia las preguntas: lista sus IDs y enlaza al registro.
 
@@ -69,7 +70,7 @@ Construye y muestra una tabla compacta con:
   - `semántica`: requiere juicio sobre el texto;
   - `métrica`: SLA.
 - **SLA** (2) y **KB** (3 documentos).
-- **Diferencias entre el contexto y los datos:** compara los campos de las herramientas descritos en `contexto-abi.md` con la estructura de `data/conversations.json` (sin leer el contenido de las conversaciones para buscar defectos). Todo campo, valor o estructura que aparezca en un lado y no en el otro (p. ej. un campo del log que el contexto no menciona) se registra como `Q-NN` en el registro de preguntas.
+- **Diferencias entre el contexto y los datos:** compara los campos de las herramientas descritos en `contexto-abi.md` con la estructura de `data/conversations.json` (sin leer el contenido de las conversaciones para buscar defectos). Todo campo, valor o estructura que aparezca en un lado y no en el otro (p. ej. un campo del log que el contexto no menciona) se registra como `Q-NN` en el registro de preguntas **si su respuesta cambia un resultado esperado o una prueba**; si no afecta ningún veredicto (p. ej. un campo que otro supuesto ya resuelve), se menciona en el inventario sin crear `Q-NN`.
 
 ### Paso 2: Supuestos → APROBACIÓN 1
 Lista cada ambigüedad del enunciado que cambie el resultado esperado de una prueba.
@@ -92,6 +93,8 @@ Formato:
 
 | ID | Regla | Ambigüedad | Supuesto propuesto | Justificación | Impacto si es incorrecto | Estado |
 |---|---|---|---|---|---|---|
+
+La columna `Estado` **nunca va vacía**: `propuesto` al presentar los supuestos y `confirmado` tras la aprobación del QA (o `cambiado por QA: {motivo}` si el QA lo modifica).
 
 Pregunta: `¿Confirmas los supuestos? (sí / cambiar SUP-NN: …)`
 
@@ -179,8 +182,10 @@ Si `artifacts/risks.md` existe: muestra qué cambia y por qué, y actualiza solo
 | La lista del criterio de salida 2 coincide con las reglas deterministas que tienen riesgos Críticos | derivación visible |
 | Puerta del CI y sign-off a producción están distinguidos; la severidad Crítica se define por impacto 5, con la lista de modos de falla | lectura |
 | Temperatura condicionada a que el proveedor lo permita | lectura |
-| Toda diferencia entre el contexto y la estructura de los datos está como `Q-NN` | comparación de campos |
+| Toda diferencia entre el contexto y la estructura de los datos que cambia un veredicto está como `Q-NN`; las demás se mencionan en el inventario | comparación de campos |
 | Las `Q-NN` están en `artifacts/open-questions.md` con numeración continua, sin duplicados | lectura del registro |
+| Cada `Q-NN` cambia un resultado esperado o una prueba; ninguna pregunta sin efecto en un veredicto | lectura, pregunta por pregunta |
+| La columna `Estado` de los supuestos está llena (`propuesto` o `confirmado`) en todos | lectura |
 | Sin referencias internas (§N); columnas con nombre completo | búsqueda de "§" e "I×P" |
 | Cada término técnico está definido la primera vez que aparece | lectura |
 | Manual vs. automatizado: las 10 reglas tienen verificador (código, juez o humano) justificado | conteo |
