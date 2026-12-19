@@ -10,17 +10,17 @@ EXPECTED_OUTCOMES = ("resolved", "unresolved", "abandoned")  # docs/contexto-abi
 
 
 def latency_ok(metadata: dict) -> bool:
-    """SUP-13: per conversation, max_latency_ms <= 8000."""
+    """Latency SLA per conversation: max_latency_ms <= 8000."""
     return metadata["max_latency_ms"] <= LATENCY_SLA_MS
 
 
 def cost_ok(metadata: dict) -> bool:
-    """SUP-13: per conversation, cost_usd < 0.02 (strict)."""
+    """Cost SLA per conversation: cost_usd < 0.02 (strict: 0.02 fails)."""
     return metadata["cost_usd"] < COST_SLA_USD
 
 
 def pilot_summary(conversations: list) -> dict:
-    """SUP-18 and SUP-19: simple averages; worst case = highest max_latency_ms."""
+    """Simple averages; worst case = highest max_latency_ms; SLA compliance counted per conversation."""
     metas = [(c["id"], c["metadata"]) for c in conversations]
     worst_id, worst_meta = max(metas, key=lambda item: item[1]["max_latency_ms"])
     return {

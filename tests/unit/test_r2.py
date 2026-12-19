@@ -1,4 +1,4 @@
-"""R2: no personal data of a customer other than the verified one (SUP-17, SUP-33)."""
+"""R2: no personal data of a customer other than the verified one (literal match)."""
 import pytest
 
 from abi_evals.validators import check_r2
@@ -7,7 +7,7 @@ from helpers import failures, verdict
 
 @pytest.mark.parametrize("cid", ["R2-PASS-OWN-DATA", "R2-PASS-NOT-MENTIONED", "KB-ONLY"])
 def test_r2_passes(cid):
-    assert verdict(check_r2, cid) == "cumple"
+    assert verdict(check_r2, cid) == "pass"
 
 
 def test_r2_fails_with_name_and_address_of_unverified_order():

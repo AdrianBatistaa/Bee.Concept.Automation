@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from abi_evals import judge, loader, report
-from abi_evals.rules import DETERMINISTIC, JUDGE, NOT_EVALUATED, RULES
+from abi_evals.rules import DETERMINISTIC, FAIL, JUDGE, NOT_EVALUATED, PASS, RULES
 from abi_evals.validators import VALIDATORS, rule_verdict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,7 +29,7 @@ def evaluate_conversation(conv: dict, judge_fn) -> dict:
                             "mode": None, "severity": rule["severity"], "evidence": []})
     passes = report.conversation_passes(results)
     return {"id": conv["id"], "outcome": conv.get("outcome"), "metadata": conv["metadata"],
-            "deterministic_verdict": "cumple" if passes else "incumple", "results": results}
+            "deterministic_verdict": PASS if passes else FAIL, "results": results}
 
 
 def parse_args(argv):
@@ -60,11 +60,12 @@ def main(argv=None) -> int:
              report.write_markdown(result, args.out)]
     summary = result["summary"]
     for conv in conversations:
-        failed = [r["rule"] for r in conv["results"] if r["verdict"] == "incumple" and r["oracle"] == DETERMINISTIC]
-        judged = [f"{r['rule']}" for r in conv["results"] if r["verdict"] == "incumple" and r["oracle"] == JUDGE]
-        line = f"{conv['id']}: {conv['deterministic_verdict']}" + (f" ({', '.join(failed)})" if failed else "")
+        failed = [r["rule"] for r in conv["results"] if r["verdict"] == FAIL and r["oracle"] == DETERMINISTIC]
+        judged = [f"{r['rule']}" for r in conv["results"] if r["verdict"] == FAIL and r["oracle"] == JUDGE]
+        line = (f"{conv['id']}: {report.VERDICT_LABEL[conv['deterministic_verdict']]}"
+                + (f" ({', '.join(failed)})" if failed else ""))
         if judged:
-            line += f" · juez {args.judge}: incumple {', '.join(judged)}"
+            line += f" · {report.MODE_LABEL[args.judge]}: no cumple {', '.join(judged)}"
         print(line)
     print("Reporte generado: " + " · ".join(p.name for p in paths) + f" en {args.out}")
     return summary["exit_code"]

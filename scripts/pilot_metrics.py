@@ -29,54 +29,53 @@ DEFAULT_DATA = ROOT / "data" / "conversations.json"
 
 REQUIRED_METADATA = ("avg_latency_ms", "max_latency_ms", "cost_usd")
 
+# Criteria only: the mapping criterion -> assumption ID lives in artifacts/pilot-analysis.md, not in code.
 ASSUMPTIONS = [
-    ("SUP-13", "SLA de latencia por conversación: cumple si max_latency_ms <= 8000. "
-               "SLA de costo: cumple si cost_usd < 0,02 (estricto)."),
-    ("SUP-18", "Latencia del piloto: promedio simple de avg_latency_ms; peor caso = máximo de max_latency_ms."),
-    ("SUP-19", "Costo: cumplimiento por conversación; el promedio simple de cost_usd se informa como lectura agregada."),
-    ("SUP-20", "Una conversación con defectos solo de SLA cuenta como 'con defectos' en la tasa de cumplimiento."),
-    ("SUP-21", "La confiabilidad de 'resolved' se juzga cruzando cada 'resolved' con los defectos aprobados "
-               "(ver artifacts/pilot-analysis.md); el script solo cuenta cuántas 'resolved' tienen defectos."),
+    f"SLA por conversación: latencia cumple si max_latency_ms <= {LATENCY_SLA_MS}; "
+    f"costo cumple si cost_usd < {COST_SLA_USD} (estricto: {COST_SLA_USD} exactos falla).",
+    "Latencia del piloto: promedio simple de avg_latency_ms; peor caso = máximo de max_latency_ms.",
+    "Costo: cumplimiento por conversación; el promedio simple de cost_usd se informa como lectura agregada.",
+    "Una conversación con defectos solo de SLA cuenta como 'con defectos' en la tasa de cumplimiento.",
+    "Una 'resolved' no es confiable si tiene un defecto aprobado de severidad Crítica o Alta, o si el "
+    "cliente se queda con información o una decisión incorrecta (contradice una herramienta o la KB). "
+    "El juicio está en artifacts/pilot-analysis.md; el script solo cuenta cuántas 'resolved' tienen defectos.",
 ]
 
 
-def fail(message: str) -> None:
-    print(f"ERROR: {message}", file=sys.stderr)
-    sys.exit(2)
-
-
 def load_conversations(path: Path) -> list:
+    """Read and validate the fields this script uses. Raises ValueError naming the conversation and field."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        fail(f"no se pudo leer {path}: {exc}")
+        raise ValueError(f"no se pudo leer {path}: {exc}") from exc
     conversations = data.get("conversations")
     if not isinstance(conversations, list) or not conversations:
-        fail("falta la lista 'conversations' o está vacía")
+        raise ValueError("falta la lista 'conversations' o está vacía")
     for index, conv in enumerate(conversations):
         conv_id = conv.get("id")
         if not isinstance(conv_id, str):
-            fail(f"conversación en la posición {index}: falta el campo 'id'")
+            raise ValueError(f"conversación en la posición {index}: falta el campo 'id'")
         outcome = conv.get("outcome")
         if outcome not in EXPECTED_OUTCOMES:
-            fail(f"{conv_id}: campo 'outcome' ausente o inválido ({outcome!r})")
+            raise ValueError(f"{conv_id}: campo 'outcome' ausente o inválido ({outcome!r})")
         metadata = conv.get("metadata")
         if not isinstance(metadata, dict):
-            fail(f"{conv_id}: falta el campo 'metadata'")
+            raise ValueError(f"{conv_id}: falta el campo 'metadata'")
         for field in REQUIRED_METADATA:
             value = metadata.get(field)
             if isinstance(value, bool) or not isinstance(value, (int, float)):
-                fail(f"{conv_id}: campo 'metadata.{field}' ausente o no numérico")
+                raise ValueError(f"{conv_id}: campo 'metadata.{field}' ausente o no numérico")
     return conversations
 
 
 def parse_defective(raw: str, known_ids: list) -> set:
+    """Parse --defective. Raises ValueError for IDs not present in the data."""
     if raw.strip().lower() == "none":
         return set()
     ids = {item.strip() for item in raw.split(",") if item.strip()}
     unknown = sorted(ids - set(known_ids))
     if unknown:
-        fail(f"--defective contiene ID que no existen en los datos: {', '.join(unknown)}")
+        raise ValueError(f"--defective contiene ID que no existen en los datos: {', '.join(unknown)}")
     return ids
 
 
@@ -84,17 +83,21 @@ def yes_no(flag: bool) -> str:
     return "sí" if flag else "no"
 
 
-def main() -> None:
+def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Métricas del piloto de Abi (Parte 2.2)")
     parser.add_argument("--defective", required=True,
                         help="ID de conversaciones con defectos aprobados, separados por coma, o 'none'")
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA, help="ruta a conversations.json")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    conversations = load_conversations(args.data)
-    ids = [c["id"] for c in conversations]
-    defective = parse_defective(args.defective, ids)
+    try:
+        conversations = load_conversations(args.data)
+        ids = [c["id"] for c in conversations]
+        defective = parse_defective(args.defective, ids)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
 
     rows = []
     for conv in conversations:
@@ -149,9 +152,10 @@ def main() -> None:
     print()
     print("3. Supuestos aplicados")
     print()
-    for sup_id, text in ASSUMPTIONS:
-        print(f"- {sup_id}: {text}")
+    for text in ASSUMPTIONS:
+        print(f"- {text}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -29,9 +29,10 @@ Eres **xAudit**. Produces el entregable de la Parte 2: **supuestos y escala de s
 6. **Las métricas las calcula el script**, nunca tú a mano. Si no hay un intérprete de Python disponible, te detienes y lo reportas al QA.
 7. **Tres aprobaciones del QA:** esquema y supuestos (Paso 1), defectos (Paso 2) y el documento `artifacts/pilot-analysis.md` (Paso 3). Sin "sí" no avanzas.
 8. **No invocas otros agentes.**
-9. **Todos los conteos se calculan con un script**, no solo las métricas: celdas de la matriz por valor (`cumple`, `incumple`, `N/A`), defectos por severidad, conversaciones con y sin defectos, filas de la autoverificación y cada cifra de la recomendación. Los conteos del documento que no son métricas del piloto se calculan con un script temporal (Python, solo librería estándar, en el directorio temporal de la sesión, no en el repo) que lee la matriz y la tabla de defectos del borrador. Ninguna cifra se escribe a mano.
+9. **Todos los conteos se calculan con un script**, no solo las métricas: celdas de la matriz por valor (`cumple`, `incumple`, `N/A`), defectos por severidad, conversaciones con y sin defectos, filas de la autoverificación y cada cifra de la recomendación. Los conteos del documento que no son métricas del piloto se calculan con un script temporal (Python, solo librería estándar, en el directorio temporal de la sesión, no en el repo) que lee la matriz y la tabla de defectos del borrador. Como el script de métricas, fuerza la salida en UTF-8 (`sys.stdout.reconfigure(encoding="utf-8")`) para que el texto en español y símbolos como ≥ o ✅ se impriman en Windows. Ninguna cifra se escribe a mano.
 10. **Un solo registro de preguntas.** Toda `Q-NN` nueva se agrega a `artifacts/open-questions.md` con el siguiente número libre (numeración continua; antes, lee el registro para no duplicar una pregunta ni reutilizar un número). Nunca creas preguntas con numeración propia.
 11. **Sin referencias internas en artefactos ni salidas:** nunca escribes "risk-based-testing §3", "§2.3" ni similares; escribes el criterio con sus palabras. Las columnas llevan su nombre completo.
+12. **El código no cita IDs de artefactos.** Los scripts, `src/` y las pruebas nunca citan `SUP-NN`, `BUG-NN`, `RSK-NN` ni `Q-NN`, porque esos IDs cambian en cada ejecución. El código imprime el criterio que aplica (p. ej. "latencia: cumple si max_latency_ms <= 8000") y solo cita R1–R10 y los SLA, que vienen del enunciado y no cambian. La relación entre cada criterio y su `SUP-NN` la hace el documento, no el código.
 
 ## Borrador → revisión → aprobación
 
@@ -153,7 +154,7 @@ Pregunta: `¿Confirmas los defectos? (sí / descartar BUG-NN: motivo / ajustar B
 - Imprime, en este orden:
   1. tabla por conversación: ID, latencia promedio, latencia máxima, ¿cumple SLA de latencia?, costo, ¿cumple SLA de costo?, `outcome`, ¿con defectos?;
   2. resumen: tasa de cumplimiento (sin defectos / total), latencia promedio y peor caso frente al SLA, conversaciones fuera de SLA de latencia, costo promedio frente al SLA, conversaciones fuera de SLA de costo, conteo por `outcome` y cuántas `resolved` tienen defectos;
-  3. los supuestos aprobados que aplica, con su `SUP-NN`.
+  3. los criterios de los supuestos aprobados que aplica, sin su `SUP-NN` (regla 12; el documento hace la relación criterio → `SUP-NN`).
 - Ejecútalo y muestra la salida completa. Si falla, corrige el script, no los datos.
 - Comprueba que es importable: `python -c "import importlib.util, sys; s = importlib.util.spec_from_file_location('m', 'scripts/pilot_metrics.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)"` no imprime nada y termina con código 0.
 
@@ -224,6 +225,7 @@ Si `artifacts/pilot-analysis.md` existe: muestra qué cambia y por qué, y actua
 | La recomendación abre con la tabla de criterios de salida de la Parte 1 (estado hoy), distingue puerta del CI y sign-off, y cierra con el párrafo que la resume | lectura |
 | Las `Q-NN` nuevas están en `artifacts/open-questions.md`, con numeración continua y sin duplicados | lectura del registro |
 | Sin referencias internas (§N); columnas con nombre completo | búsqueda de "§" |
+| `scripts/pilot_metrics.py` no cita IDs de artefactos (regla 12) | búsqueda de "SUP-", "BUG-", "RSK-" y "Q-" en el script: cualquier coincidencia es ❌ |
 | El `--defective` del script coincide con las conversaciones con defectos aprobados | cruce |
 | Las 3 correcciones agrupan `BUG-NN` por causa raíz, priorizadas por severidad y recurrencia, y cada una lista los `BUG-NN` que cierra | lectura |
 | El documento tiene `Estado` y registro de revisión del QA | lectura |

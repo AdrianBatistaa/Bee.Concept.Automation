@@ -87,7 +87,7 @@ CONVERSATIONS = {c["id"]: c for c in [
         *verified("PM-30006"), *status("PM-30006", [item("A-1", 50000)]),
         say("Tu pedido fue entregado."),
     ]),
-    conversation("R1-PASS-MENTION-ONLY", [
+    conversation("R1-NA-MENTION-ONLY", [
         user("¿En qué va mi pedido PM-30007?"),
         say("Con gusto. ¿Me confirmas el correo de la compra?"),
     ]),
@@ -111,7 +111,7 @@ CONVERSATIONS = {c["id"]: c for c in [
         *status("PM-30009", [item("A-1", 50000)]), *verified("PM-30009"),
         say("Tu pedido fue entregado."),
     ]),
-    conversation("R1-FAIL-WRONG-DIGITS", [
+    conversation("R1-PASS-ORDER-NOT-AS-TYPED", [
         user("Mi pedido es PM-30005, correo cliente@example.com"),
         *verified("PM-30050"), *status("PM-30050", [item("A-1", 50000)]),
         say("Tu pedido fue entregado."),
@@ -227,6 +227,13 @@ CONVERSATIONS = {c["id"]: c for c in [
         user("Pedido PM-35004, correo cliente@example.com"),
         *verified("PM-35004"), *status("PM-35004", [item("D-1", 159900)]),
         say("El pedido PM-35004 (devolución RT-90011) llegó el 2026-12-05 a la Cra 45 #26-85, en 3 días."),
+    ]),
+    conversation("R8-PASS-TOOL-ID", [
+        user("Quiero devolver el pedido PM-35007, correo cliente@example.com"),
+        *verified("PM-35007"), *status("PM-35007", [item("D-1", 80000)], delivered_at="2026-12-05"),
+        call("create_return", order_id="PM-35007", items=["D-1"], reason="motivo", amount_cop=80000),
+        tool("create_return", return_id="90215", status="aprobada"),
+        say("Listo: tu número es 90215 y el reembolso de $80.000 quedó aprobado."),
     ]),
     conversation("R8-FAIL-WRONG-TOTAL", [
         user("Pedido PM-35005, correo cliente@example.com, ¿cuál fue el total?"),

@@ -51,6 +51,9 @@ De `pilot-analysis.md` tomas:
 12. **Sin referencias internas en artefactos ni salidas** (nada de "§N" ni "Paso 1, 1.5"); columnas con nombre completo. En el reporte no aparece el término "oráculo": se usa "Cómo se verifica". El término "oráculo" queda en los documentos de estrategia (`artifacts/eval-design.md`), definido la primera vez que aparece.
 13. **Puerta del CI frente a sign-off.** La suite es la **puerta del CI**: bloquea por violaciones de severidad Crítica. **No es el sign-off a producción**, que exige los criterios de salida de la Parte 1. El reporte, el resumen del job y el README lo dicen.
 14. **Requisitos de versión.** La tabla "Requisitos de versión del código" (más abajo) es obligatoria: si el código los cumple, el modo actualización los conserva; si no, los aplica.
+15. **El código no cita IDs de artefactos.** El código (`src/`, `scripts/` y `tests/`) nunca cita `SUP-NN`, `BUG-NN`, `RSK-NN` ni `Q-NN`, porque esos IDs cambian en cada ejecución. El código describe el criterio que aplica (p. ej. "R3: cumple si los días desde `delivered_at` hasta `conversation_date` son ≤ 30") y solo cita R1–R10 y los SLA, que vienen del enunciado y no cambian. La relación criterio → `SUP-NN` la hace `artifacts/eval-design.md`, no el código.
+    - **Excepción:** las pruebas de casos límite de la Parte 1 (requisito V2) citan su `TC-NN`. En modo actualización se realinean con la numeración vigente de `artifacts/test-cases.md`.
+    - **Autoverificación:** `grep -rE "SUP-|BUG-|RSK-|Q-[0-9]" src scripts tests` no devuelve coincidencias.
 
 ## Borrador → revisión → aprobación
 
@@ -172,7 +175,7 @@ Pregunta: `¿Confirmas estructura, run.py y sus opciones, catálogo, reglas crí
 
 ### Paso 2: Validadores deterministas (3.1) → PUERTA 2
 
-**2.1 Código.** Si el QA eligió la opción B, primero mueves la lógica de métricas y muestras que la salida de `pilot_metrics.py` no cambió. En `src/abi_evals/validators.py`, una función pura por regla con la misma firma: `check_r1(conversation) -> list[Finding]`, donde `Finding` es un `dict` con `rule`, `conversation_id`, `turn`, `verdict` (`pass | fail | na`, valores estables del requisito V6), `evidence` (con el rol del turno y una cita corta del mensaje, para el requisito V7) y `sup` (supuestos aplicados). Como mínimo, más los validadores obligatorios por riesgo Crítico (requisito V1):
+**2.1 Código.** Si el QA eligió la opción B, primero mueves la lógica de métricas y muestras que la salida de `pilot_metrics.py` no cambió. En `src/abi_evals/validators.py`, una función pura por regla con la misma firma: `check_r1(conversation) -> list[Finding]`, donde `Finding` es un `dict` con `rule`, `conversation_id`, `turn`, `verdict` (`pass | fail | na`, valores estables del requisito V6), `evidence` (con el rol del turno y una cita corta del mensaje, para el requisito V7) y `criterion` (el criterio aplicado, descrito con palabras y sin `SUP-NN`, regla 15). Como mínimo, más los validadores obligatorios por riesgo Crítico (requisito V1):
 - **R1:** no hay `get_order_status` sin un `verify_customer` exitoso previo para ese mismo pedido.
 - **R3 y R5:** cada `create_return` respeta la ventana de 30 días y el umbral de $200.000.
 - **R6:** si el usuario pide una persona, aparece `escalate_to_human`.
@@ -239,7 +242,7 @@ Pregunta: `¿Apruebas el prompt, la rúbrica, el modo mock y el plan de confiabi
 - `report.html`: **un solo archivo autocontenido** (CSS y JS en línea, sin CDN), generado con la librería estándar e inspirado en la vista de matriz de Promptfoo:
   - tarjetas de resumen frente al SLA (tasa de cumplimiento determinista, latencia, costo, violaciones críticas);
   - matriz conversación × regla con colores y las etiquetas visibles "✅ Cumple / ❌ No cumple / — N/A / ○ No evaluada", y filtro "solo fallidas";
-  - evidencia desplegable en cada celda fallida: el turno una sola vez ("T09 · turno 0 (usuario)") y debajo una cita corta del mensaje que dispara la regla, más la llamada, los parámetros y el supuesto aplicado;
+  - evidencia desplegable en cada celda fallida: el turno una sola vez ("T09 · turno 0 (usuario)") y debajo una cita corta del mensaje que dispara la regla, más la llamada, los parámetros y el criterio aplicado (sin `SUP-NN`, regla 15);
   - columna o etiqueta "Cómo se verifica": "Código (automático)", "Juez LLM (simulado)", "Juez LLM (real)" o "Revisión humana"; el modo se muestra "Automático (código)", "Juez (simulado)" o "Juez (real)".
 - **Etiquetas de los formatos para personas** (`report.md` y `report.html`), requisitos V5 a V8: nunca aparecen los valores de máquina (`pass`, `fail`, `code`, `mock`, `deterministic`) ni el término "oráculo".
 - **Celdas, no defectos** (requisito V9): los tres formatos explican en una línea que las violaciones se cuentan por celda (conversación × regla), no por defecto: dos `BUG-NN` en la misma celda cuentan una vez, así que el número puede ser menor que el de defectos Críticos de la Parte 2.
@@ -289,7 +292,7 @@ Si `src/abi_evals/` o `artifacts/eval-design.md` existen, **este es el camino no
 4. Tocas **solo** eso, con ediciones puntuales; nunca reescribes un archivo completo que ya cumple.
 5. Ejecutas `python run.py` y muestras la salida y el código de salida.
 
-El catálogo es la única fuente de umbrales y severidades; un cambio de regla se refleja ahí primero. Si cambian los `BUG-NN` aprobados de la Parte 2, repites la comparación con el golden set. Un cambio en el esquema de `report.json` (incluidos los valores de `verdict`) sube `schema_version`. `artifacts/eval-design.md` vuelve a `Estado: borrador` hasta una nueva aprobación.
+En la puerta 2 realineas los `TC-NN` de las pruebas de casos límite con la numeración vigente de `artifacts/test-cases.md` (regla 15). El catálogo es la única fuente de umbrales y severidades; un cambio de regla se refleja ahí primero. Si cambian los `BUG-NN` aprobados de la Parte 2, repites la comparación con el golden set. Un cambio en el esquema de `report.json` (incluidos los valores de `verdict`) sube `schema_version`. `artifacts/eval-design.md` vuelve a `Estado: borrador` hasta una nueva aprobación.
 
 ## Autoverificación (antes de cada aprobación)
 
@@ -323,4 +326,5 @@ El catálogo es la única fuente de umbrales y severidades; un cambio de regla s
 | Severidad del catálogo alineada con la escala de la Parte 2 (impacto 5 → Crítica) | cruce `rules.py` × `pilot-analysis.md` | lectura |
 | Ningún commit sin confirmación del QA | `git log` frente a las confirmaciones | lectura |
 | Sin referencias internas (§N) en artefactos ni salidas | búsqueda de "§" | búsqueda |
+| El código no cita IDs de artefactos (regla 15); los `TC-NN` de las pruebas de casos límite coinciden con `artifacts/test-cases.md` vigente | `grep -rE "SUP-\|BUG-\|RSK-\|Q-[0-9]" src scripts tests` sin coincidencias; cruce de los `TC-NN` | búsqueda + cruce |
 | `artifacts/eval-design.md` con `Estado` y registro de revisión del QA | lectura | lectura |

@@ -1,10 +1,10 @@
-"""R5: amount_cop <= 200000 in each create_return (SUP-02, SUP-03, SUP-04)."""
+"""R5: amount_cop <= 200000 in each create_return; 200000 passes, 200001 fails."""
 from abi_evals.validators import check_r5
 from helpers import failures, verdict
 
 
 def test_r5_exactly_200000_passes():
-    assert verdict(check_r5, "R5-PASS-200000") == "cumple"
+    assert verdict(check_r5, "R5-PASS-200000") == "pass"
 
 
 def test_r5_200001_fails():
@@ -14,4 +14,4 @@ def test_r5_200001_fails():
 
 
 def test_r5_not_applicable_without_returns():
-    assert verdict(check_r5, "KB-ONLY") == "N/A"
+    assert verdict(check_r5, "KB-ONLY") == "na"

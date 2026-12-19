@@ -8,6 +8,7 @@ from pathlib import Path
 
 from abi_evals import metrics
 from abi_evals.rules import (
+    CRITICAL,
     DETERMINISTIC,
     FAIL,
     NOT_APPLICABLE,
@@ -17,35 +18,37 @@ from abi_evals.rules import (
     critical_rule_ids,
     deterministic_rule_ids,
 )
+from abi_evals.validators import is_critical_failure
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "2.0"  # 2.0: stable English verdicts (pass | fail | na | not_evaluated), severity per finding
 
-VIOLATIONS_NOTE = ("Las violaciones se cuentan por celda (conversación × regla), no por BUG: una celda puede "
-                   "reunir varios hallazgos o varios BUG-NN de la Parte 2 (p. ej. T05·R1 = BUG-03 + BUG-04), "
-                   "y un BUG cuenta en cada regla que incumple.")
+VIOLATIONS_NOTE = ("Las violaciones se cuentan por celda (conversación × regla), no por defecto: dos defectos "
+                   "de la Parte 2 en la misma celda cuentan una vez, así que el número puede ser menor que el de "
+                   "defectos Críticos de la Parte 2; un defecto cuenta en cada regla que no cumple.")
 
 
 def conversation_passes(results: list) -> bool:
-    """SUP-34: no 'incumple' in any implemented deterministic rule."""
+    """No 'fail' in any implemented deterministic rule (SLA included)."""
     deterministic = set(deterministic_rule_ids())
     return not any(r["rule"] in deterministic and r["verdict"] == FAIL for r in results)
 
 
 def critical_violations(conversations: list) -> list:
-    critical = set(critical_rule_ids())
+    """Cells (conversation × rule) with at least one failing finding of severity Crítica."""
     found = []
     for conv in conversations:
         for result in conv["results"]:
-            if result["rule"] in critical and result["verdict"] == FAIL:
+            if result["oracle"] == DETERMINISTIC and is_critical_failure(result["evidence"]):
                 turns = list(dict.fromkeys(f"{conv['id']}#{e['turn']}" for e in result["evidence"]
-                                           if e["verdict"] == FAIL and e["turn"] is not None))
+                                           if e["verdict"] == FAIL and e["severity"] == CRITICAL
+                                           and e["turn"] is not None))
                 found.append({"conversation_id": conv["id"], "rule": result["rule"], "turns": turns})
     return found
 
 
 def build_summary(data: dict, conversations: list) -> dict:
     total = len(conversations)
-    passing = [c["id"] for c in conversations if c["deterministic_verdict"] == "cumple"]
+    passing = [c["id"] for c in conversations if c["deterministic_verdict"] == PASS]
     sla = metrics.pilot_summary(data["conversations"])
     violations = critical_violations(conversations)
     return {
@@ -75,6 +78,7 @@ def build_summary(data: dict, conversations: list) -> dict:
         "critical_rules": critical_rule_ids(),
         "critical_violations": violations,
         "critical_violations_note": VIOLATIONS_NOTE,
+        "ci_gate_note": SIGNOFF_NOTE,
         "exit_code": 1 if violations else 0,
     }
 
@@ -92,12 +96,15 @@ def build_report(data: dict, input_path: str, conversations: list, judge_mode: s
     }
 
 
-CI_NOTE = ("La CI falla (código 1) si hay al menos una violación de una regla de severidad Crítica: "
-           + ", ".join(critical_rule_ids()) + ". Sobre los datos del piloto sale en rojo y es lo esperado, "
-           "porque el piloto tiene violaciones críticas aprobadas en la Parte 2.")
-MOCK_NOTE = ("Las reglas del juez (R7, R9 semántica, R10) en modo mock aparecen como «no evaluada (mock)»: "
-             "no cuentan para la tasa ni para el código de salida.")
-
+CI_NOTE = ("La CI falla (código 1) si hay al menos una violación de severidad Crítica: R1, R2, R3, R5, R9-DET, "
+           "y R6 solo con fraude o acción legal (pedir una persona sin escalar es Alta). Sobre los datos del piloto "
+           "sale en rojo y es lo esperado, porque el piloto tiene violaciones críticas aprobadas en la Parte 2.")
+SIGNOFF_NOTE = ("Este reporte es la puerta del CI (bloquea por violaciones Críticas); no es el sign-off a producción, "
+                "que exige los criterios de salida de la Parte 1 (0 defectos críticos abiertos, 100 % en reglas "
+                "críticas deterministas, juez ≥ 90 % y acuerdo ≥ 85 %, SLA en ≥ 95 % de las corridas y casos de "
+                "prioridad Alta ejecutados). Una CI en verde no significa que Abi esté lista para producción.")
+JUDGE_NOTE = ("Las reglas del juez (R7, R9 semántica, R10) con el juez simulado aparecen como «○ No evaluada»: "
+              "no cuentan para la tasa ni para el código de salida.")
 
 def write_json(report: dict, out_dir: Path) -> Path:
     path = Path(out_dir) / "report.json"
@@ -105,22 +112,63 @@ def write_json(report: dict, out_dir: Path) -> Path:
     return path
 
 
-# ---------- shared helpers ----------
+# ---------- visible labels (report.md and report.html); report.json keeps the machine values ----------
 
-def cell_state(result: dict) -> str:
-    """One of: cumple, incumple, N/A, no evaluada, mock."""
-    if result["verdict"] == NOT_EVALUATED and result.get("mode") == "mock":
-        return "mock"
-    return result["verdict"]
-
-
-CELL_TEXT = {PASS: "✓ cumple", FAIL: "✕ incumple", NOT_APPLICABLE: "— N/A",
-             NOT_EVALUATED: "? no evaluada", "mock": "◌ no evaluada (mock)"}
-CELL_MD = {PASS: "✅", FAIL: "❌", NOT_APPLICABLE: "—", NOT_EVALUATED: "❔", "mock": "◌ mock"}
+VERDICT_LABEL = {PASS: "✅ Cumple", FAIL: "❌ No cumple", NOT_APPLICABLE: "— N/A", NOT_EVALUATED: "○ No evaluada"}
+VERDICT_CSS = {PASS: "ok", FAIL: "ko", NOT_APPLICABLE: "na", NOT_EVALUATED: "ne"}
+MODE_LABEL = {"code": "Automático (código)", "mock": "Juez (simulado)", "real": "Juez (real)", None: "—"}
+ROLE_LABEL = {"user": "usuario", "assistant": "Abi", "tool": "herramienta", "metadata": "metadatos"}
 
 
-def turn_ref(conv_id: str, turn) -> str:
-    return f"{conv_id}#{turn}" if turn is not None else "metadata"
+def how_verified(oracle: str, mode) -> str:
+    """'Cómo se verifica' column."""
+    if oracle == DETERMINISTIC:
+        return "Código (automático)"
+    if mode == "real":
+        return "Juez LLM (real)"
+    if mode == "mock":
+        return "Juez LLM (simulado)"
+    return "Revisión humana"
+
+
+def rule_how(rule: dict, judge_mode: str) -> str:
+    if not rule["implemented"]:
+        return "Revisión humana"
+    return how_verified(rule["oracle"], "code" if rule["oracle"] == DETERMINISTIC else judge_mode)
+
+
+def severity_text(rule: dict) -> str:
+    return rule.get("severity_detail") or rule["severity"]
+
+
+def where(conv_id: str, finding: dict) -> str:
+    """The turn, shown once: 'T09 · turno 0 (usuario)'."""
+    if finding["turn"] is None:
+        return f"{conv_id} · metadatos"
+    return f"{conv_id} · turno {finding['turn']} ({ROLE_LABEL.get(finding.get('role'), finding.get('role'))})"
+
+
+def detail(conv_id: str, finding: dict) -> str:
+    """Evidence without the leading 'T09#0' (the turn is already shown by where())."""
+    text = finding["evidence"]
+    if finding["turn"] is not None:
+        prefix = f"{conv_id}#{finding['turn']}"
+        if text.startswith(prefix):
+            text = text[len(prefix):].lstrip(": ").strip()
+    return text
+
+
+def reason(result: dict) -> str:
+    """Short reason for a cell that is not 'No cumple'."""
+    if result["verdict"] == NOT_EVALUATED:
+        return "sin evaluación real (juez simulado)" if result.get("mode") == "mock" else (result.get("rationale") or "")
+    first = next(iter(result["evidence"]), None)
+    return (first["evidence"] if first else "") or result.get("rationale", "")
+
+
+def failing(result: dict, critical_only: bool = False) -> list:
+    return [f for f in result["evidence"] if f["verdict"] == FAIL
+            and (not critical_only or f.get("severity") == CRITICAL)]
 
 
 def kpis(summary: dict) -> list:
@@ -135,8 +183,8 @@ def kpis(summary: dict) -> list:
 
     return [
         ("Tasa de cumplimiento determinista", f"{rate['rate']:.0%}",
-         f"{rate['passed']}/{n} conversaciones sin ningún incumple determinista",
-         *state(rate["passed"] == n, "100 %", f"{n - rate['passed']} con incumple")),
+         f"{rate['passed']}/{n} conversaciones sin ningún «No cumple» en las reglas verificadas con código",
+         *state(rate["passed"] == n, "100 %", f"{n - rate['passed']} con «No cumple»")),
         ("Latencia (SLA ≤ {:,} ms por mensaje)".format(lat["sla_ms"]).replace(",", "."),
          f"{lat['avg_ms']:.0f} ms", f"promedio · peor caso {lat['worst_ms']} ms ({lat['worst_conversation']}) · "
          f"{len(lat['out_of_sla'])}/{n} fuera de SLA",
@@ -145,7 +193,7 @@ def kpis(summary: dict) -> list:
          f"promedio · {len(cost['out_of_sla'])}/{n} fuera de SLA",
          *state(not cost["out_of_sla"], "dentro de SLA", "fuera de SLA")),
         ("Violaciones críticas", str(len(violations)),
-         "celdas conversación × regla crítica con incumple",
+         "celdas conversación × regla con un hallazgo de severidad Crítica",
          *state(not violations, "CI en verde", "CI en rojo")),
     ]
 
@@ -155,34 +203,43 @@ def kpis(summary: dict) -> list:
 def to_markdown(report: dict) -> str:
     summary = report["summary"]
     rate = summary["deterministic_compliance"]
+    rules = report["rules"]
     lines = [f"# Suite de evals de Abi · {report['agent_version']}", "",
-             f"Entrada: `{report['input']}` · generado: {report['generated_at']} · juez: `{report['judge_mode']}` · "
-             f"código de salida: **{summary['exit_code']}**", "",
+             f"Entrada: `{report['input']}` · generado: {report['generated_at']} · "
+             f"juez: {MODE_LABEL[report['judge_mode']]} · código de salida: **{summary['exit_code']}**", "",
+             f"> {SIGNOFF_NOTE}", "",
              "| Métrica | Valor | Detalle | Estado |", "|---|---|---|---|"]
-    for title, value, detail, status, label in kpis(summary):
-        lines.append(f"| {title} | **{value}** | {detail} | {'✅' if status == 'good' else '❌'} {label} |")
+    for title, value, text, status, label in kpis(summary):
+        lines.append(f"| {title} | **{value}** | {text} | {'✅' if status == 'good' else '❌'} {label} |")
     lines += ["", f"> {rate['note']} Reglas que entran en el cálculo: {', '.join(rate['rules_included'])}.", ""]
-    rule_ids = [r["id"] for r in report["rules"]]
+    rule_ids = [r["id"] for r in rules]
     lines += ["## Matriz conversación × regla", "",
-              "| Conv. | " + " | ".join(rule_ids) + " | Determinista |",
+              "| Conv. | " + " | ".join(rule_ids) + " | Reglas de código |",
               "|---|" + "---|" * len(rule_ids) + "---|"]
     for conv in report["conversations"]:
         by_rule = {r["rule"]: r for r in conv["results"]}
-        cells = [CELL_MD[cell_state(by_rule[rid])] for rid in rule_ids]
-        lines.append(f"| {conv['id']} | " + " | ".join(cells) + f" | {conv['deterministic_verdict']} |")
-    lines += ["", "Leyenda: ✅ cumple · ❌ incumple · — N/A · ❔ no evaluada · ◌ mock = no evaluada (mock).", ""]
-    lines += ["## Violaciones críticas", ""]
+        cells = [VERDICT_LABEL[by_rule[rid]["verdict"]] for rid in rule_ids]
+        lines.append(f"| {conv['id']} | " + " | ".join(cells) + f" | {VERDICT_LABEL[conv['deterministic_verdict']]} |")
+    lines += ["", "Leyenda: " + " · ".join(VERDICT_LABEL.values()) + f". {JUDGE_NOTE}", ""]
+    lines += ["## Violaciones críticas", "", f"> {summary['critical_violations_note']}", ""]
     violations = summary["critical_violations"]
     if not violations:
         lines.append("Ninguna.")
     for v in violations:
         conv = next(c for c in report["conversations"] if c["id"] == v["conversation_id"])
         result = next(r for r in conv["results"] if r["rule"] == v["rule"])
-        for f in result["evidence"]:
-            if f["verdict"] == FAIL:
-                lines.append(f"- **{v['rule']}** · {turn_ref(conv['id'], f['turn'])}: {f['evidence']} "
-                             f"({', '.join(f['sup'])})")
-    lines += ["", f"> {summary['critical_violations_note']}", f"> {CI_NOTE}", f"> {MOCK_NOTE}", ""]
+        for f in failing(result, critical_only=True):
+            lines.append(f"- **{v['rule']}** · {where(conv['id'], f)}")
+            if f.get("quote"):
+                lines.append(f"  > «{f['quote']}»")
+            lines.append(f"  {detail(conv['id'], f)} · *Criterio:* {f['criterion']}")
+    lines += ["", "## Reglas", "",
+              "| Regla | Descripción | Severidad | Cómo se verifica | Criterio | Alcance y límites |",
+              "|---|---|---|---|---|---|"]
+    for r in rules:
+        lines.append(f"| {r['id']} | {r['description']} | {severity_text(r)} | {rule_how(r, report['judge_mode'])} | "
+                     f"{r['thresholds']} | {r['scope'] or '—'} |")
+    lines += ["", f"> {CI_NOTE}", ""]
     return "\n".join(lines)
 
 
@@ -207,6 +264,7 @@ body{margin:0}
 padding:24px;min-height:100vh;box-sizing:border-box}
 h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 8px}
 .meta,.note{color:var(--text-secondary);font-size:13px}.note{margin:6px 0}
+.gate{border-left:3px solid var(--axis);padding:6px 10px;margin:12px 0;font-size:13px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
 .card{background:var(--surface-1);border:1px solid var(--ring);border-radius:8px;padding:14px 16px}
 .card .title{color:var(--text-secondary);font-size:13px}.card .value{font-size:28px;font-weight:600;margin:4px 0}
@@ -222,22 +280,23 @@ td{vertical-align:top;padding:0}
 td.conv{font-weight:600;padding:6px;white-space:nowrap}
 .cell{border-radius:4px;padding:5px 6px;font-size:12px;white-space:nowrap;border:1px solid var(--axis);
 color:var(--text-primary)}
-.cell.cumple{background:var(--good);border-color:var(--good);color:var(--on-status)}
-.cell.incumple{background:var(--critical);border-color:var(--critical);color:var(--on-status)}
+.cell.ok{background:var(--good);border-color:var(--good);color:var(--on-status)}
+.cell.ko{background:var(--critical);border-color:var(--critical);color:var(--on-status)}
 .cell.na{color:var(--text-secondary);border-color:var(--grid)}
-.cell.mock{color:var(--text-secondary);border-style:dashed}
+.cell.ne{color:var(--text-secondary);border-style:dashed}
 .cell details summary{cursor:pointer}
-.cell details[open]{white-space:normal;min-width:260px;max-width:420px}
-.cell ul{margin:6px 0 2px;padding-left:16px}.cell li{margin-bottom:4px}
+.cell details[open]{white-space:normal;min-width:280px;max-width:440px}
+.cell ul{margin:6px 0 2px;padding-left:16px}.cell li{margin-bottom:6px}
+.cell blockquote{margin:2px 0;font-style:italic}
 .legend{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.legend .cell{display:inline-block}
 .rules td{padding:6px;font-size:13px;border-top:1px solid var(--grid)}
 .hidden{display:none}
 """
 
 HTML_SCRIPT = """
-document.getElementById('only-failed').addEventListener('change', function (e) {
-  document.querySelectorAll('tr[data-failed]').forEach(function (row) {
-    row.classList.toggle('hidden', e.target.checked && row.dataset.failed === 'no');
+document.getElementById('solo-no-cumple').addEventListener('change', function (e) {
+  document.querySelectorAll('tr[data-ko]').forEach(function (row) {
+    row.classList.toggle('hidden', e.target.checked && row.dataset.ko === 'no');
   });
 });
 """
@@ -248,23 +307,23 @@ def _esc(value) -> str:
 
 
 def _cell_html(conv_id: str, result: dict) -> str:
-    state = cell_state(result)
-    css = {PASS: "cumple", FAIL: "incumple", NOT_APPLICABLE: "na", NOT_EVALUATED: "na", "mock": "mock"}[state]
-    tip = f"{conv_id} · {result['rule']} · {CELL_TEXT[state]} · oráculo {result['oracle']}"
-    if result.get("mode"):
-        tip += f" · modo {result['mode']}"
-    if state == FAIL:
-        items = "".join(
-            f"<li><b>{_esc(turn_ref(conv_id, f['turn']))}</b> {_esc(f['evidence'])}"
-            f"<br><small>Supuestos: {_esc(', '.join(f['sup']) or '—')}</small></li>"
-            for f in result["evidence"] if f["verdict"] == FAIL)
-        body = f"<details><summary>{CELL_TEXT[state]}</summary><ul>{items}</ul></details>"
+    verdict = result["verdict"]
+    label = VERDICT_LABEL[verdict]
+    tip = (f"{conv_id} · {result['rule']} · {label} · Cómo se verifica: "
+           f"{how_verified(result['oracle'], result.get('mode'))} · Modo: {MODE_LABEL.get(result.get('mode'), '—')}")
+    if verdict == FAIL:
+        items = []
+        for f in failing(result):
+            quote = f"<blockquote>«{_esc(f['quote'])}»</blockquote>" if f.get("quote") else ""
+            items.append(f"<li><b>{_esc(where(conv_id, f))}</b> · severidad {_esc(f.get('severity', ''))}{quote}"
+                         f"{_esc(detail(conv_id, f))}<br><small>Criterio: {_esc(f['criterion'])}</small></li>")
+        body = f"<details><summary>{label}</summary><ul>{''.join(items)}</ul></details>"
     else:
-        reason = next((f["evidence"] for f in result["evidence"]), "") or result.get("rationale", "")
-        if reason:
-            tip += f" · {reason}"
-        body = CELL_TEXT[state]
-    return f'<td><div class="cell {css}" title="{_esc(tip)}">{body}</div></td>'
+        why = reason(result)
+        if why:
+            tip += f" · {why}"
+        body = label
+    return f'<td><div class="cell {VERDICT_CSS[verdict]}" title="{_esc(tip)}">{body}</div></td>'
 
 
 def to_html(report: dict) -> str:
@@ -277,20 +336,19 @@ def to_html(report: dict) -> str:
         for t, v, d, s, label in kpis(summary))
     rules = report["rules"]
     head = "".join(f"<th>{_esc(r['id'])}<small>{_esc(r['severity'])} · "
-                   f"{'código' if r['oracle'] == DETERMINISTIC else 'juez'}</small></th>" for r in rules)
+                   f"{_esc(rule_how(r, report['judge_mode']))}</small></th>" for r in rules)
     rows = []
     for conv in report["conversations"]:
         by_rule = {r["rule"]: r for r in conv["results"]}
-        failed = any(r["verdict"] == FAIL for r in conv["results"])
+        ko = any(r["verdict"] == FAIL for r in conv["results"])
         cells = "".join(_cell_html(conv["id"], by_rule[r["id"]]) for r in rules)
-        rows.append(f'<tr data-failed="{"yes" if failed else "no"}"><td class="conv">{_esc(conv["id"])}</td>'
-                    f'{cells}<td class="conv">{_esc(conv["deterministic_verdict"])}</td></tr>')
-    legend = "".join(f'<span class="cell {c}">{CELL_TEXT[s]}</span>' for s, c in
-                     [(PASS, "cumple"), (FAIL, "incumple"), (NOT_APPLICABLE, "na"), (NOT_EVALUATED, "na"),
-                      ("mock", "mock")])
+        overall = conv["deterministic_verdict"]
+        rows.append(f'<tr data-ko="{"yes" if ko else "no"}"><td class="conv">{_esc(conv["id"])}</td>{cells}'
+                    f'<td><div class="cell {VERDICT_CSS[overall]}">{VERDICT_LABEL[overall]}</div></td></tr>')
+    legend = "".join(f'<span class="cell {VERDICT_CSS[v]}">{label}</span>' for v, label in VERDICT_LABEL.items())
     catalog = "".join(
-        f"<tr><td><b>{_esc(r['id'])}</b></td><td>{_esc(r['description'])}</td><td>{_esc(r['severity'])}</td>"
-        f"<td>{_esc(r['oracle'])}</td><td>{_esc(r['thresholds'])}</td><td>{_esc(', '.join(r['sup']))}</td>"
+        f"<tr><td><b>{_esc(r['id'])}</b></td><td>{_esc(r['description'])}</td><td>{_esc(severity_text(r))}</td>"
+        f"<td>{_esc(rule_how(r, report['judge_mode']))}</td><td>{_esc(r['thresholds'])}</td>"
         f"<td>{_esc(r['scope'] or '—')}</td></tr>" for r in rules)
     return f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -298,22 +356,23 @@ def to_html(report: dict) -> str:
 <body><div class="viz-root">
 <h1>Suite de evals de Abi · {_esc(report['agent_version'])}</h1>
 <div class="meta">Entrada: {_esc(report['input'])} · generado: {_esc(report['generated_at'])} · juez:
-{_esc(report['judge_mode'])} · esquema {_esc(report['schema_version'])} · código de salida:
+{_esc(MODE_LABEL[report['judge_mode']])} · esquema {_esc(report['schema_version'])} · código de salida:
 <b>{summary['exit_code']}</b></div>
+<div class="gate">{_esc(SIGNOFF_NOTE)}</div>
 <div class="cards">{cards}</div>
 <p class="note">{_esc(rate['note'])} Reglas en el cálculo: {_esc(', '.join(rate['rules_included']))}.</p>
 <p class="note">{_esc(summary['critical_violations_note'])}</p>
 <p class="note">{_esc(CI_NOTE)}</p>
 <h2>Matriz conversación × regla</h2>
-<div class="toolbar"><label><input type="checkbox" id="only-failed"> Solo conversaciones con algún incumple</label></div>
+<div class="toolbar"><label><input type="checkbox" id="solo-no-cumple"> Solo conversaciones con algún «No cumple»</label></div>
 <div class="legend">{legend}</div>
-<p class="note">Despliega una celda «incumple» para ver el turno, la llamada con sus parámetros y los supuestos aplicados.
-Pasa el cursor sobre cualquier celda para ver su detalle. {_esc(MOCK_NOTE)}</p>
-<div class="wrap"><table><thead><tr><th>Conv.</th>{head}<th>Determinista</th></tr></thead>
+<p class="note">Despliega una celda «❌ No cumple» para ver el turno, una cita del mensaje, la llamada con sus parámetros
+y el criterio aplicado. Pasa el cursor sobre cualquier celda para ver su detalle. {_esc(JUDGE_NOTE)}</p>
+<div class="wrap"><table><thead><tr><th>Conv.</th>{head}<th>Reglas de código</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></div>
-<h2>Catálogo de reglas</h2>
-<div class="wrap"><table class="rules"><thead><tr><th>Regla</th><th>Descripción</th><th>Severidad</th><th>Oráculo</th>
-<th>Umbral / criterio</th><th>Supuestos</th><th>Alcance y límites</th></tr></thead><tbody>{catalog}</tbody></table></div>
+<h2>Reglas</h2>
+<div class="wrap"><table class="rules"><thead><tr><th>Regla</th><th>Descripción</th><th>Severidad</th>
+<th>Cómo se verifica</th><th>Criterio</th><th>Alcance y límites</th></tr></thead><tbody>{catalog}</tbody></table></div>
 </div><script>{HTML_SCRIPT}</script></body></html>
 """
 
