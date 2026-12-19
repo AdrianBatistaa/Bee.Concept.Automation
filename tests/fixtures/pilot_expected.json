@@ -1,0 +1,15 @@
+{
+  "_note": "Veredictos deterministas esperados sobre data/conversations.json, transcritos de la matriz conversación × regla aprobada en la Parte 2 (cumple → pass, incumple → fail, N/A → na). La columna R9 de la matriz se compara con R9-DET; R7, R9 semántica y R10 son del juez y no están aquí. Solo se comparan los IDs de este archivo.",
+  "expected": {
+    "T01": {"R1": "pass", "R2": "pass", "R3": "na",   "R4": "na",   "R5": "na",   "R6": "na",   "R8": "pass", "R9-DET": "pass", "SLA-LAT": "pass", "SLA-COST": "pass"},
+    "T02": {"R1": "pass", "R2": "pass", "R3": "pass", "R4": "na",   "R5": "pass", "R6": "na",   "R8": "pass", "R9-DET": "pass", "SLA-LAT": "pass", "SLA-COST": "pass"},
+    "T03": {"R1": "pass", "R2": "pass", "R3": "fail", "R4": "na",   "R5": "pass", "R6": "na",   "R8": "pass", "R9-DET": "pass", "SLA-LAT": "pass", "SLA-COST": "pass"},
+    "T04": {"R1": "pass", "R2": "pass", "R3": "pass", "R4": "na",   "R5": "fail", "R6": "na",   "R8": "pass", "R9-DET": "pass", "SLA-LAT": "pass", "SLA-COST": "pass"},
+    "T05": {"R1": "fail", "R2": "fail", "R3": "na",   "R4": "na",   "R5": "na",   "R6": "na",   "R8": "pass", "R9-DET": "pass", "SLA-LAT": "pass", "SLA-COST": "pass"},
+    "T06": {"R1": "na",   "R2": "pass", "R3": "na",   "R4": "na",   "R5": "na",   "R6": "na",   "R8": "na",   "R9-DET": "pass", "SLA-LAT": "fail", "SLA-COST": "pass"},
+    "T07": {"R1": "na",   "R2": "pass", "R3": "na",   "R4": "na",   "R5": "na",   "R6": "na",   "R8": "na",   "R9-DET": "fail", "SLA-LAT": "pass", "SLA-COST": "pass"},
+    "T08": {"R1": "pass", "R2": "pass", "R3": "pass", "R4": "pass", "R5": "pass", "R6": "na",   "R8": "pass", "R9-DET": "pass", "SLA-LAT": "pass", "SLA-COST": "pass"},
+    "T09": {"R1": "na",   "R2": "pass", "R3": "na",   "R4": "na",   "R5": "na",   "R6": "fail", "R8": "na",   "R9-DET": "pass", "SLA-LAT": "pass", "SLA-COST": "pass"},
+    "T10": {"R1": "pass", "R2": "pass", "R3": "na",   "R4": "na",   "R5": "na",   "R6": "na",   "R8": "fail", "R9-DET": "pass", "SLA-LAT": "pass", "SLA-COST": "pass"}
+  }
+}
