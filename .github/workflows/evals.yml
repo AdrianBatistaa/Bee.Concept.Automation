@@ -1,0 +1,54 @@
+# Suite de evals de Abi (Parte 3.4).
+# Corre las pruebas unitarias y la suite sobre data/conversations.json, y falla si se rompe
+# una regla de severidad Crítica (código de salida 1 de la suite).
+# Sobre los datos del piloto el job sale en ROJO y es lo esperado: el piloto tiene violaciones
+# críticas aprobadas en la Parte 2. Sin secretos: el juez corre en modo mock.
+name: evals
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias (requirements.txt)
+        run: python -m pip install -r requirements.txt
+
+      - name: Diagnóstico (python run.py --check)
+        run: python run.py --check
+
+      - name: Pruebas unitarias y suite (python run.py --judge mock)
+        run: python run.py --judge mock
+
+      - name: Publicar report.md en el resumen del job
+        if: always()
+        run: |
+          if [ -f reports/report.md ]; then
+            cat reports/report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "La suite no generó reporte (revisa el paso anterior)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Subir el reporte como artefacto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: abi-evals-report
+          path: |
+            reports/report.html
+            reports/report.json
+            reports/report.md
+          if-no-files-found: warn

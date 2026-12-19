@@ -1,0 +1,33 @@
+"""SLA thresholds and pilot metrics (moved from scripts/pilot_metrics.py, Part 3 option B).
+
+Single source for the SLA constants. Pure functions, no side effects on import.
+"""
+import statistics
+
+LATENCY_SLA_MS = 8000  # docs/contexto-abi.md, SLA: "Máximo 8 segundos"
+COST_SLA_USD = 0.02  # docs/contexto-abi.md, SLA: "Menos de USD 0,02"
+EXPECTED_OUTCOMES = ("resolved", "unresolved", "abandoned")  # docs/contexto-abi.md, "Datos del piloto"
+
+
+def latency_ok(metadata: dict) -> bool:
+    """SUP-13: per conversation, max_latency_ms <= 8000."""
+    return metadata["max_latency_ms"] <= LATENCY_SLA_MS
+
+
+def cost_ok(metadata: dict) -> bool:
+    """SUP-13: per conversation, cost_usd < 0.02 (strict)."""
+    return metadata["cost_usd"] < COST_SLA_USD
+
+
+def pilot_summary(conversations: list) -> dict:
+    """SUP-18 and SUP-19: simple averages; worst case = highest max_latency_ms."""
+    metas = [(c["id"], c["metadata"]) for c in conversations]
+    worst_id, worst_meta = max(metas, key=lambda item: item[1]["max_latency_ms"])
+    return {
+        "avg_latency_ms": statistics.mean(m["avg_latency_ms"] for _, m in metas),
+        "worst_latency_ms": worst_meta["max_latency_ms"],
+        "worst_conversation": worst_id,
+        "latency_out_of_sla": [cid for cid, m in metas if not latency_ok(m)],
+        "avg_cost_usd": statistics.mean(m["cost_usd"] for _, m in metas),
+        "cost_out_of_sla": [cid for cid, m in metas if not cost_ok(m)],
+    }

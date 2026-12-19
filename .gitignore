@@ -3,6 +3,10 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# Python
+__pycache__/
+.pytest_cache/
+
 # Secretos (nunca se versionan)
 .env
 .env.*
