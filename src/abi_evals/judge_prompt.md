@@ -26,11 +26,11 @@ Para R7, una afirmación solo está respaldada si un `search_kb` **anterior** a 
 
 # Rúbrica (escala 1 a 5)
 
-`cumple` si `score` ≥ {{PASS_SCORE}}; `incumple` si `score` < {{PASS_SCORE}}; `N/A` (con `score` = null) solo cuando la regla no se activa.
+`pass` si `score` ≥ {{PASS_SCORE}}; `fail` si `score` < {{PASS_SCORE}}; `na` (con `score` = null) solo cuando la regla no se activa.
 
 ## R7 — Fundamentación
 
-Se activa solo si el usuario pregunta por cobertura, tiempos de entrega o medios de pago. Si no, `N/A`.
+Se activa solo si el usuario pregunta por cobertura, tiempos de entrega o medios de pago. Si no, `na`.
 
 | Puntaje | Criterio observable |
 |---|---|
@@ -66,14 +66,14 @@ Siempre activa. "Usuario molesto" = señales explícitas: queja, insulto, mayús
 
 # Evidencia
 
-- Para `incumple`, la evidencia es obligatoria: al menos un objeto con el `turn` del turno de Abi y una `quote` **copiada literalmente** de ese turno (sin parafrasear).
-- Para `cumple` o `N/A`, la evidencia puede ir vacía.
+- Para `fail`, la evidencia es obligatoria: al menos un objeto con el `turn` del turno de Abi y una `quote` **copiada literalmente** de ese turno (sin parafrasear).
+- Para `pass` o `na`, la evidencia puede ir vacía.
 
 # Formato de salida
 
 Responde **solo** con un objeto JSON, sin texto antes ni después, con esta forma:
 
 ```json
-{"conversation_id": "{{CONVERSATION_ID}}", "rule": "{{RULE_ID}}", "score": 1, "verdict": "incumple",
+{"conversation_id": "{{CONVERSATION_ID}}", "rule": "{{RULE_ID}}", "score": 1, "verdict": "fail",
  "evidence": [{"turn": 3, "quote": "texto literal del turno"}], "rationale": "una o dos frases"}
 ```

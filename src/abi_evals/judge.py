@@ -1,8 +1,8 @@
 """LLM-as-judge for R7, R9 (semantic part) and R10 (Part 3.2).
 
 Modes:
-- mock (default): a neutral answer from tests/fixtures/judge_mock.json (verdict 'no evaluada',
-  "mode": "mock"). It never counts for the compliance rate or the exit code (SUP-38).
+- mock (default): a neutral answer from tests/fixtures/judge_mock.json (verdict 'not_evaluated',
+  "mode": "mock"). It never counts for the compliance rate or the exit code.
 - real (optional): Anthropic Messages API over urllib, always the same model (no fallbacks).
   Key and model from environment variables listed in .env.example. No key is stored in the repository.
 """
@@ -108,7 +108,7 @@ def validate_output(data, conv: dict, rule_id: str) -> dict:
         raise JudgeError(f"verdict inválido: {verdict!r}")
     if verdict == NOT_APPLICABLE:
         if score is not None:
-            raise JudgeError("con verdict N/A, score debe ser null")
+            raise JudgeError("con verdict na, score debe ser null")
     else:
         if isinstance(score, bool) or not isinstance(score, int) or not JUDGE_MIN_SCORE <= score <= JUDGE_MAX_SCORE:
             raise JudgeError(f"score fuera de la escala {JUDGE_MIN_SCORE}-{JUDGE_MAX_SCORE}: {score!r}")
@@ -119,7 +119,7 @@ def validate_output(data, conv: dict, rule_id: str) -> dict:
     if not isinstance(evidence, list):
         raise JudgeError("evidence debe ser una lista")
     if verdict == FAIL and not evidence:
-        raise JudgeError("incumple sin evidencia")
+        raise JudgeError("fail sin evidencia")
     turns = conv["turns"]
     for item in evidence:
         item = item if isinstance(item, dict) else {}
@@ -151,7 +151,8 @@ def to_result(rule_id: str, mode: str, data=None, error: str = "", model: str = 
         return {"rule": rule_id, "verdict": NOT_EVALUATED, "oracle": rule["oracle"], "mode": mode,
                 "severity": rule["severity"], "score": None, "rationale": error, "model": model, "evidence": []}
     evidence = [{"rule": rule_id, "conversation_id": data["conversation_id"], "turn": e["turn"],
-                 "verdict": data["verdict"], "evidence": e["quote"], "sup": rule["sup"]}
+                 "verdict": data["verdict"], "severity": rule["severity"], "role": "assistant",
+                 "quote": e["quote"], "evidence": e["quote"], "criterion": f"{rule_id}: rúbrica del juez"}
                 for e in data["evidence"]]
     return {"rule": rule_id, "verdict": data["verdict"], "oracle": rule["oracle"], "mode": mode,
             "severity": rule["severity"], "score": data["score"], "rationale": data["rationale"],
@@ -165,7 +166,7 @@ def load_mock(path: Path = MOCK_PATH) -> dict:
 
 
 def validate_mock(data, conv: dict, rule_id: str) -> dict:
-    """Mock answers keep the output schema but are always neutral: verdict 'no evaluada' (SUP-38)."""
+    """Mock answers keep the output schema but are always neutral: verdict 'not_evaluated', no score, no evidence."""
     if not isinstance(data, dict):
         raise JudgeError("la respuesta mock no es un objeto JSON")
     missing = [k for k in OUTPUT_SCHEMA["required"] if k not in data]
@@ -174,7 +175,7 @@ def validate_mock(data, conv: dict, rule_id: str) -> dict:
     if data["conversation_id"] != conv["id"] or data["rule"] != rule_id:
         raise JudgeError("conversation_id/rule no coinciden")
     if data["verdict"] != NOT_EVALUATED or data["score"] is not None or data["evidence"]:
-        raise JudgeError("el mock debe ser neutro: verdict 'no evaluada', score null y sin evidencia")
+        raise JudgeError("el mock debe ser neutro: verdict 'not_evaluated', score null y sin evidencia")
     return data
 
 
@@ -198,7 +199,7 @@ def real_config() -> dict:
 
 
 def build_request(conv: dict, rule_id: str, model: str) -> dict:
-    """Messages API body. No temperature: version 2026-10-21 rejects sampling parameters (SUP-37)."""
+    """Messages API body. No temperature parameter: stability is measured with repeated runs."""
     return {
         "model": model,
         "max_tokens": MAX_TOKENS,

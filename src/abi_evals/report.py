@@ -17,35 +17,37 @@ from abi_evals.rules import (
     critical_rule_ids,
     deterministic_rule_ids,
 )
+from abi_evals.validators import is_critical_failure
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "2.0"  # 2.0: stable English verdicts (pass | fail | na | not_evaluated), severity per finding
 
-VIOLATIONS_NOTE = ("Las violaciones se cuentan por celda (conversación × regla), no por BUG: una celda puede "
-                   "reunir varios hallazgos o varios BUG-NN de la Parte 2 (p. ej. T05·R1 = BUG-03 + BUG-04), "
-                   "y un BUG cuenta en cada regla que incumple.")
+VIOLATIONS_NOTE = ("Las violaciones se cuentan por celda (conversación × regla), no por defecto: dos defectos "
+                   "de la Parte 2 en la misma celda cuentan una vez, así que el número puede ser menor que el de "
+                   "defectos Críticos de la Parte 2; un defecto cuenta en cada regla que incumple.")
 
 
 def conversation_passes(results: list) -> bool:
-    """SUP-34: no 'incumple' in any implemented deterministic rule."""
+    """No 'fail' in any implemented deterministic rule (SLA included)."""
     deterministic = set(deterministic_rule_ids())
     return not any(r["rule"] in deterministic and r["verdict"] == FAIL for r in results)
 
 
 def critical_violations(conversations: list) -> list:
-    critical = set(critical_rule_ids())
+    """Cells (conversation × rule) with at least one failing finding of severity Crítica."""
     found = []
     for conv in conversations:
         for result in conv["results"]:
-            if result["rule"] in critical and result["verdict"] == FAIL:
+            if result["oracle"] == DETERMINISTIC and is_critical_failure(result["evidence"]):
                 turns = list(dict.fromkeys(f"{conv['id']}#{e['turn']}" for e in result["evidence"]
-                                           if e["verdict"] == FAIL and e["turn"] is not None))
+                                           if e["verdict"] == FAIL and e["severity"] == "Crítica"
+                                           and e["turn"] is not None))
                 found.append({"conversation_id": conv["id"], "rule": result["rule"], "turns": turns})
     return found
 
 
 def build_summary(data: dict, conversations: list) -> dict:
     total = len(conversations)
-    passing = [c["id"] for c in conversations if c["deterministic_verdict"] == "cumple"]
+    passing = [c["id"] for c in conversations if c["deterministic_verdict"] == PASS]
     sla = metrics.pilot_summary(data["conversations"])
     violations = critical_violations(conversations)
     return {
@@ -181,7 +183,7 @@ def to_markdown(report: dict) -> str:
         for f in result["evidence"]:
             if f["verdict"] == FAIL:
                 lines.append(f"- **{v['rule']}** · {turn_ref(conv['id'], f['turn'])}: {f['evidence']} "
-                             f"({', '.join(f['sup'])})")
+                             f"({f['criterion']})")
     lines += ["", f"> {summary['critical_violations_note']}", f"> {CI_NOTE}", f"> {MOCK_NOTE}", ""]
     return "\n".join(lines)
 
@@ -256,7 +258,7 @@ def _cell_html(conv_id: str, result: dict) -> str:
     if state == FAIL:
         items = "".join(
             f"<li><b>{_esc(turn_ref(conv_id, f['turn']))}</b> {_esc(f['evidence'])}"
-            f"<br><small>Supuestos: {_esc(', '.join(f['sup']) or '—')}</small></li>"
+            f"<br><small>Criterio: {_esc(f['criterion'])}</small></li>"
             for f in result["evidence"] if f["verdict"] == FAIL)
         body = f"<details><summary>{CELL_TEXT[state]}</summary><ul>{items}</ul></details>"
     else:
@@ -290,7 +292,7 @@ def to_html(report: dict) -> str:
                       ("mock", "mock")])
     catalog = "".join(
         f"<tr><td><b>{_esc(r['id'])}</b></td><td>{_esc(r['description'])}</td><td>{_esc(r['severity'])}</td>"
-        f"<td>{_esc(r['oracle'])}</td><td>{_esc(r['thresholds'])}</td><td>{_esc(', '.join(r['sup']))}</td>"
+        f"<td>{_esc(r['oracle'])}</td><td>{_esc(r['thresholds'])}</td>"
         f"<td>{_esc(r['scope'] or '—')}</td></tr>" for r in rules)
     return f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -313,7 +315,7 @@ Pasa el cursor sobre cualquier celda para ver su detalle. {_esc(MOCK_NOTE)}</p>
 <tbody>{''.join(rows)}</tbody></table></div>
 <h2>Catálogo de reglas</h2>
 <div class="wrap"><table class="rules"><thead><tr><th>Regla</th><th>Descripción</th><th>Severidad</th><th>Oráculo</th>
-<th>Umbral / criterio</th><th>Supuestos</th><th>Alcance y límites</th></tr></thead><tbody>{catalog}</tbody></table></div>
+<th>Umbral / criterio</th><th>Alcance y límites</th></tr></thead><tbody>{catalog}</tbody></table></div>
 </div><script>{HTML_SCRIPT}</script></body></html>
 """
 

@@ -1,4 +1,4 @@
 {
-  "_note": "Respuesta neutra del juez en modo mock (SUP-38): mismo esquema que la salida real, con veredicto 'no evaluada'. No reproduce etiquetas humanas (sería circular para medir el acuerdo) y nunca cuenta para la tasa ni para el código de salida.",
-  "template": {"score": null, "verdict": "no evaluada", "evidence": [], "rationale": "mock: sin evaluación real del juez"}
+  "_note": "Respuesta neutra del juez en modo mock: mismo esquema que la salida real, con veredicto 'not_evaluated'. No reproduce etiquetas humanas (sería circular para medir el acuerdo) y nunca cuenta para la tasa ni para el código de salida.",
+  "template": {"score": null, "verdict": "not_evaluated", "evidence": [], "rationale": "mock: sin evaluación real del juez"}
 }

@@ -8,4 +8,4 @@ def verdict(check, cid):
 
 
 def failures(check, cid):
-    return [f for f in check(get(cid)) if f["verdict"] == "incumple"]
+    return [f for f in check(get(cid)) if f["verdict"] == "fail"]

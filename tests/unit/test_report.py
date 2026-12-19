@@ -21,7 +21,7 @@ def test_three_formats_from_the_same_run(tmp_path):
     md = (out / "report.md").read_text(encoding="utf-8")
     page = (out / "report.html").read_text(encoding="utf-8")
     assert code == data["summary"]["exit_code"] == 1
-    assert data["schema_version"] == "1.0"
+    assert data["schema_version"] == "2.0"
     stamp = data["generated_at"]
     assert stamp in md and stamp in page
 

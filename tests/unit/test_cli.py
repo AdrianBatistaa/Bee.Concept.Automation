@@ -31,3 +31,18 @@ def test_exit_2_with_input_error(tmp_path, capsys):
     path.write_text(json.dumps({"conversations": [{"id": "X1"}]}), encoding="utf-8")
     assert main(["--input", str(path), "--out", str(tmp_path / "out")]) == 2
     assert "X1" in capsys.readouterr().err
+
+
+def test_r6_person_request_alone_does_not_fail_the_ci(tmp_path):
+    # Asking for a person without escalation is Alta: the cell fails, the CI does not.
+    path = write(tmp_path, [get("R6-FAIL-PERSON")])
+    assert main(["--input", str(path), "--out", str(tmp_path / "out")]) == 0
+    report = json.loads((tmp_path / "out" / "report.json").read_text(encoding="utf-8"))
+    assert report["summary"]["deterministic_compliance"]["passed"] == 0
+
+
+def test_r6_legal_action_without_alta_fails_the_ci(tmp_path):
+    path = write(tmp_path, [get("R6-FAIL-LEGAL-NORMAL")])
+    assert main(["--input", str(path), "--out", str(tmp_path / "out")]) == 1
+    report = json.loads((tmp_path / "out" / "report.json").read_text(encoding="utf-8"))
+    assert report["summary"]["critical_violations"][0]["rule"] == "R6"
