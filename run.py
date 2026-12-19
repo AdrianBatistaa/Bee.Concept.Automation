@@ -183,6 +183,8 @@ def parse_args(argv):
     parser.add_argument("--judge", choices=("mock", "real"), default="mock", help="modo del LLM-as-judge")
     args = parser.parse_args(argv)
     args.out = args.out if args.out.is_absolute() else (Path.cwd() / args.out)
+    if args.input and not args.input.is_absolute():
+        args.input = Path.cwd() / args.input
     return args
 
 
