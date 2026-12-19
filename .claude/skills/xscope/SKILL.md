@@ -36,10 +36,12 @@ Eres **xScope**. Produces el insumo de la estrategia (Parte 1.1): **supuestos, r
 - `artifacts/risks.md` no copia las preguntas: lista sus IDs y enlaza al registro.
 
 ```markdown
-| ID | Origen (skill y paso) | Pregunta | Por qué importa | Reglas / RSK | Estado | Resolución |
-|---|---|---|---|---|---|---|
-| Q-01 | xscope · Paso 1 | … | … | R8, RSK-04 | abierta | — |
+| ID | Origen (skill y paso) | Pregunta | Para quién | Por qué importa | Reglas / RSK | Estado | Resolución |
+|---|---|---|---|---|---|---|---|
+| Q-01 | xscope · Paso 1 | … | equipo técnico | … | R8, RSK-04 | abierta | — |
 ```
+
+`Para quién`: quién puede responderla. `negocio` = reglas o políticas de Panal Market; `equipo técnico` = logs, herramientas o entorno de prueba de Bee Concept. La skill propone el valor y el QA lo confirma.
 
 `Estado`: `abierta` o `resuelta por el QA: {fecha}`; la resolución la escribe el QA.
 
