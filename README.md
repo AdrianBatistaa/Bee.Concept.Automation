@@ -8,6 +8,7 @@ Prueba técnica **AI Quality Engineer · Bee Concept**. Objetivo: decidir si el 
 |---|---|---|
 | Correr la suite | `python run.py` | Python ≥ 3.12; no usa IA (el juez simulado es el valor por defecto) |
 | Evaluar una nueva versión del agente | `python run.py --input <archivo>`, con un archivo con el formato de `conversations.json` | Lo mismo |
+| Analizar en vivo una conversación nueva con IA | `/xaudit <archivo>`, o `/xaudit` con la conversación pegada; el análisis queda en `artifacts/live/<id>.md` | Claude Code |
 | Reproducir el proceso de QA con IA | Las skills de [`.claude/skills/`](.claude/skills/), en orden: `/xscope` → `/xdesigner` (Parte 1), `/xaudit` (Parte 2), `/xeval` (Parte 3) | Claude Code |
 
 ## Mapa de entregables
@@ -50,6 +51,7 @@ Opciones de `python run.py`: `--input <archivo>` (cualquier archivo con el forma
 2. Ejecuta `python run.py --input <archivo>`.
 3. Lee el veredicto en la consola y la evidencia por turno en `reports/report.html`. Código `0`: cumple · `1`: violación crítica · `2`: archivo inválido (nombra la conversación y el campo).
 4. R7, R9 y R10 quedan «○ No evaluada» con el juez en mock: revísalas a mano.
+5. Para profundizarlo con IA: `/xaudit <archivo>` en Claude Code (suite, revisión semántica y defectos en `artifacts/live/<id>.md`).
 
 ### Reporte
 
