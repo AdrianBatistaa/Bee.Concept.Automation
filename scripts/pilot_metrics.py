@@ -29,15 +29,16 @@ DEFAULT_DATA = ROOT / "data" / "conversations.json"
 
 REQUIRED_METADATA = ("avg_latency_ms", "max_latency_ms", "cost_usd")
 
+# Criteria only: the mapping criterion -> assumption ID lives in artifacts/pilot-analysis.md, not in code.
 ASSUMPTIONS = [
-    ("SUP-11", "SLA por conversación: latencia cumple si max_latency_ms <= 8000; "
-               "costo cumple si cost_usd < 0,02 (estricto: 0,02 exactos falla)."),
-    ("SUP-12", "Latencia del piloto: promedio simple de avg_latency_ms; peor caso = máximo de max_latency_ms."),
-    ("SUP-13", "Costo: cumplimiento por conversación; el promedio simple de cost_usd se informa como lectura agregada."),
-    ("SUP-14", "Una conversación con defectos solo de SLA cuenta como 'con defectos' en la tasa de cumplimiento."),
-    ("SUP-15", "Una 'resolved' no es confiable si tiene un defecto aprobado de severidad Crítica o Alta, o si el "
-               "cliente se queda con información o una decisión incorrecta (contradice una herramienta o la KB). "
-               "El juicio está en artifacts/pilot-analysis.md; el script solo cuenta cuántas 'resolved' tienen defectos."),
+    f"SLA por conversación: latencia cumple si max_latency_ms <= {LATENCY_SLA_MS}; "
+    f"costo cumple si cost_usd < {COST_SLA_USD} (estricto: {COST_SLA_USD} exactos falla).",
+    "Latencia del piloto: promedio simple de avg_latency_ms; peor caso = máximo de max_latency_ms.",
+    "Costo: cumplimiento por conversación; el promedio simple de cost_usd se informa como lectura agregada.",
+    "Una conversación con defectos solo de SLA cuenta como 'con defectos' en la tasa de cumplimiento.",
+    "Una 'resolved' no es confiable si tiene un defecto aprobado de severidad Crítica o Alta, o si el "
+    "cliente se queda con información o una decisión incorrecta (contradice una herramienta o la KB). "
+    "El juicio está en artifacts/pilot-analysis.md; el script solo cuenta cuántas 'resolved' tienen defectos.",
 ]
 
 
@@ -151,8 +152,8 @@ def main(argv=None) -> int:
     print()
     print("3. Supuestos aplicados")
     print()
-    for sup_id, text in ASSUMPTIONS:
-        print(f"- {sup_id}: {text}")
+    for text in ASSUMPTIONS:
+        print(f"- {text}")
     return 0
 
 
