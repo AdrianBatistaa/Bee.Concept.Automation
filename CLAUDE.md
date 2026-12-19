@@ -24,6 +24,7 @@ Este repositorio es la entrega de una prueba técnica de **AI Quality Engineer**
 | Riesgo | `RSK-NN` | RSK-03 |
 | Nivel de riesgo | Crítico · Alto · Medio · Bajo | Alto |
 | Supuesto | `SUP-NN` | SUP-02 |
+| Pregunta abierta (registro único y numeración continua en [`artifacts/open-questions.md`](artifacts/open-questions.md), compartido por todas las skills) | `Q-NN` | Q-04 |
 | Caso de prueba | `TC-NN` | TC-14 |
 | Defecto | `BUG-NN` | BUG-04 |
 
