@@ -21,6 +21,7 @@ def test_loader_accepts_valid_file(tmp_path):
 
 @pytest.mark.parametrize("mutate, message", [
     (lambda c: c["metadata"].pop("cost_usd"), "R1-PASS: falta 'metadata.cost_usd'"),
+    (lambda c: c["metadata"].__setitem__("avg_latency_ms", "rápido"), "R1-PASS: 'metadata.avg_latency_ms' no es numérico"),
     (lambda c: c.pop("conversation_date"), "R1-PASS: falta 'conversation_date'"),
     (lambda c: c["turns"][0].pop("role"), "R1-PASS#0: falta 'role'"),
     (lambda c: c["turns"][1]["tool_calls"][0].pop("arguments"), "R1-PASS#1: falta 'tool_calls[0].arguments'"),

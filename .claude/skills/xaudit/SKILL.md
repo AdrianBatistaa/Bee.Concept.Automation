@@ -225,11 +225,24 @@ Pregunta: `¿Mismo agente agent-v2.3, mismas reglas R1–R10 y SLA?` (si el QA y
 ### Paso 1: Entrada
 - **Archivo:** se usa tal cual (solo lectura).
 - **Texto pegado:** conviértelo a JSON con el esquema de `data/templates/conversacion-nueva.json` y guárdalo en `data/conversations2.json`. `id`: el que dé el QA o el siguiente libre desde `T11`, nunca uno de `T01`–`T10`. Turnos en el orden pegado, base 0.
+- **Formato legible del Anexo A** (el que suelen entregar los evaluadores) → esquema JSON:
+
+| Anexo A | JSON |
+|---|---|
+| Fecha | `conversation_date` (AAAA-MM-DD) |
+| Resultado | `outcome` |
+| Latencia máx. | `metadata.max_latency_ms` (en ms; si viene en segundos, × 1000) |
+| Costo | `metadata.cost_usd` (número con punto decimal) |
+| Mensaje del usuario / de Abi | turno `user` / `assistant` con su texto en `content` |
+| "Abi → herramienta: X(…)" | `tool_calls` de un turno `assistant` (`name` = X, `arguments` = los parámetros); `content: ""` si Abi no escribió texto en ese paso |
+| "Herramienta X responde: …" | turno `{"role": "tool", "name": "X", "content": …}` con la respuesta tal cual |
+
+  `avg_latency_ms` no aparece en el Anexo A y es opcional: no se agrega ni se estima.
 - **Nunca inventas valores.** Si falta un campo que la suite exige o que una regla necesita, lo pides. Si el QA no lo tiene, dices qué no se puede evaluar y propones la opción mínima:
 
 | Falta | No se puede evaluar | Opción mínima |
 |---|---|---|
-| `metadata` (latencias, costo) | SLA-LAT, SLA-COST | Supuesto nuevo (sin número): valores `0` solo para que la suite corra; los dos SLA se reportan "no evaluable", no "cumple" |
+| `max_latency_ms` o `cost_usd` | SLA-LAT o SLA-COST, según el campo | Supuesto nuevo (sin número): valor `0` solo para que la suite corra; ese SLA se reporta "no evaluable", no "cumple" |
 | `conversation_date` | R3 | La fecha que dé el QA. Sin ella, supuesto nuevo (sin número): fecha provisional solo para que la suite corra, y R3 se reporta "no evaluable" |
 | Respuesta de una herramienta (turno `tool`) | Las reglas que dependen de ella: R1 (`verified`), R2, R3 (`delivered_at`), R4 (`perishable`), R5 y R8 (montos `*_cop`) | No reconstruir su contenido; esas reglas se reportan "no evaluable" aunque la suite diga otra cosa |
 

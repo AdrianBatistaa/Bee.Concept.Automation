@@ -3,7 +3,8 @@ import json
 from datetime import date
 from pathlib import Path
 
-REQUIRED_METADATA = ("avg_latency_ms", "max_latency_ms", "cost_usd")
+REQUIRED_METADATA = ("max_latency_ms", "cost_usd")
+OPTIONAL_METADATA = ("avg_latency_ms",)  # absent from the readable format of Anexo A; the SLA uses max_latency_ms
 ROLES = ("user", "assistant", "tool")
 
 
@@ -53,6 +54,10 @@ def validate_conversation(conv: dict, index: int) -> None:
         value = metadata.get(field)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise InputError(f"{cid}: falta 'metadata.{field}' o no es numérico")
+    for field in OPTIONAL_METADATA:
+        value = metadata.get(field)
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            raise InputError(f"{cid}: 'metadata.{field}' no es numérico")
     turns = conv.get("turns")
     if not isinstance(turns, list) or not turns:
         raise InputError(f"{cid}: falta 'turns' o está vacío")

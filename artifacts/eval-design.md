@@ -282,11 +282,13 @@ Activación: R7 solo con preguntas de cobertura, tiempos o pagos (si no, `na`, S
 
 **Corrección de esta puerta:** la lista "Violaciones críticas" de `report.md` mostraba todos los hallazgos `fail` de la celda; en T09 × R6 incluía T09#0 y T09#2, de severidad Alta (BUG-08). Ahora solo muestra hallazgos de severidad Crítica (T09#4, BUG-09). La nota del CI aclara que R6 bloquea solo con fraude o acción legal.
 
-### 10.2 Esquema de `report.json` (versión 2.0)
+### 10.2 Esquema de `report.json` (versión 2.1)
+
+**2.0 → 2.1 (cambio aditivo):** `avg_latency_ms` pasa a ser opcional en la entrada (el Anexo A no lo trae); `summary.latency.avg_ms` puede ser `null` y el campo nuevo `summary.latency.avg_count` dice cuántas conversaciones entran en el promedio.
 
 | Campo | Tipo | Contenido |
 |---|---|---|
-| `schema_version` | texto | `"2.0"`. Sube con todo cambio de campos o de valores de `verdict` |
+| `schema_version` | texto | `"2.1"`. Sube con todo cambio de campos o de valores de `verdict` |
 | `agent_version`, `input`, `generated_at` | texto | Versión del agente (de la entrada), archivo evaluado, fecha UTC ISO 8601 |
 | `judge_mode` | texto | `mock` o `real` |
 | `rules[]` | lista | El catálogo: `id`, `description`, `severity` (y `severity_detail` en R6), `oracle` (`deterministic` o `judge`), `thresholds` (criterio), `scope` (límites), `implemented` |

@@ -20,11 +20,14 @@ def cost_ok(metadata: dict) -> bool:
 
 
 def pilot_summary(conversations: list) -> dict:
-    """Simple averages; worst case = highest max_latency_ms; SLA compliance counted per conversation."""
+    """Simple averages; worst case = highest max_latency_ms; SLA compliance counted per conversation.
+    avg_latency_ms is optional: the average latency uses only the conversations that have it (None if none)."""
     metas = [(c["id"], c["metadata"]) for c in conversations]
     worst_id, worst_meta = max(metas, key=lambda item: item[1]["max_latency_ms"])
+    averages = [m["avg_latency_ms"] for _, m in metas if m.get("avg_latency_ms") is not None]
     return {
-        "avg_latency_ms": statistics.mean(m["avg_latency_ms"] for _, m in metas),
+        "avg_latency_ms": statistics.mean(averages) if averages else None,
+        "avg_latency_count": len(averages),
         "worst_latency_ms": worst_meta["max_latency_ms"],
         "worst_conversation": worst_id,
         "latency_out_of_sla": [cid for cid, m in metas if not latency_ok(m)],
