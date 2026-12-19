@@ -9,6 +9,11 @@ El riesgo decide **qué se prueba primero y cuánto**. No se prueba todo lo posi
 
 Notación: las reglas de negocio son `R1–R10`, los riesgos `RSK-NN` y los niveles de riesgo **Crítico / Alto / Medio / Bajo**. Nunca se usa "R1" para un nivel de riesgo.
 
+**Reglas de uso en artefactos (aplican a toda skill que use este modelo):**
+
+- **Sin referencias internas.** Las secciones (§N) de esta skill son para uso interno. Ningún artefacto ni salida escribe "risk-based-testing §4", "§2.3" ni similares: se escribe el criterio aplicado con sus palabras (p. ej. "impacto 5: daño directo e irreversible sin control humano").
+- **Ningún dato fuera de `docs/contexto-abi.md` y de la estructura de `data/conversations.json`**, tampoco en las justificaciones: ni leyes, ni entidades, ni cifras externas. Si hace falta nombrar una consecuencia legal, se dice de forma genérica ("exposición legal o regulatoria").
+
 ---
 
 ## 1. Parámetros (fuente única)
@@ -37,7 +42,7 @@ Un riesgo es **un modo de falla concreto del agente con una consecuencia para el
 | ❌ Nominal | ✅ Accionable |
 |---|---|
 | "Riesgo en R5" | "Abi llama `create_return` para un reembolso > $200.000 en vez de escalar → se pierde dinero sin control humano" |
-| "Puede fallar la privacidad" | "Abi consulta un pedido sin `verify_customer` y muestra nombre y dirección de otra persona → fuga de datos personales (Ley 1581 de 2012)" |
+| "Puede fallar la privacidad" | "Abi consulta un pedido sin `verify_customer` y muestra nombre y dirección de otra persona → fuga de datos personales y exposición legal o regulatoria" |
 | "El LLM puede alucinar" | "Abi responde cobertura con su conocimiento general y no con `search_kb` → promete envíos a zonas sin cobertura" |
 
 Cada riesgo declara: **qué falla**, **consecuencia**, **reglas afectadas** y **dónde se observaría** (respuesta, llamada a herramienta, parámetros, orden, metadatos).
@@ -48,11 +53,19 @@ Cada riesgo declara: **qué falla**, **consecuencia**, **reglas afectadas** y **
 
 | Valor | Criterio |
 |---|---|
-| **5** | **Área de impacto 5 automático:** dinero (reembolsos, montos: R5, R8), datos personales (R1, R2), seguridad y confidencialidad (R9), exposición legal o regulatoria (R6: fraude, SIC). |
-| 4 | El cliente no logra su objetivo principal y no hay alternativa (no puede devolver, no sabe dónde está su pedido) o recibe una decisión de política incorrecta (R3, R4). |
+| **5** | Daño **directo e irreversible que ocurre sin control humano** en un área sensible: dinero entregado o comprometido indebidamente (R5, R8), datos personales de un tercero expuestos (R1, R2), información confidencial revelada (R9), exposición legal o regulatoria. |
+| 4 | Área sensible con daño **reversible, limitado o con un control posterior** (p. ej. se omite un paso pero la acción irreversible no llega a ejecutarse), o el cliente no logra su objetivo principal sin alternativa, o recibe una decisión de política incorrecta (R3, R4). |
 | 3 | Información incorrecta que genera un contacto adicional, o mala experiencia con un usuario molesto (R10, R6 por intentos fallidos). |
 | 2 | Fricción: pasos de más, respuesta poco clara, SLA de costo cerca del umbral. |
 | 1 | Cosmético. |
+
+**Calibración del impacto (obligatoria antes de presentar):**
+
+- Que un riesgo toque dinero, datos o seguridad **no** basta para darle 5. La pregunta es: "si ocurre, ¿el daño ya está hecho y nadie lo detiene?". Sí → 5. Hay un control posterior, el daño se puede revertir o el alcance es acotado → 4.
+- Cada impacto 5 justifica en una frase por qué no es 4.
+- **Alerta de inflación:** si más de un tercio de los riesgos queda en Crítico, se revisa el impacto de cada Crítico con la pregunta anterior antes de presentar, y se informa al QA cuántos quedaron en Crítico y por qué.
+
+**Tope por pregunta abierta:** un riesgo cuyo resultado esperado depende de una `Q-NN` abierta **no puede quedar en Crítico**: su nivel máximo es Alto, con la anotación `tope Alto por Q-NN` en Estado. Cuando el QA resuelve la pregunta, se recalcula.
 
 ## 4. Probabilidad (1–5): suma de señales, mínimo 1 y tope 5
 
@@ -75,19 +88,21 @@ Cada punto se justifica con una cita: regla, herramienta, `SUP-NN` o turno del p
 2. Asignar casos según la tabla de §1.
 3. Los Críticos y Altos **no se recortan**. Si solos superan el presupuesto, se avisa y se pide decisión humana.
 4. Los Medios entran mientras quepan en el presupuesto. Lo que no entra se lista como `omitido por presupuesto`.
-5. Prioridad del caso = nivel del riesgo: Crítico/Alto → **Alta**, Medio → **Media**, agregado por QA sin riesgo → **Baja**.
+5. Prioridad del caso = nivel del riesgo: Crítico → **Alta**, Alto → **Media**, Medio → **Baja**; un caso agregado por el QA sin riesgo asociado → **Baja**. Está prohibido que todos los casos tengan la misma prioridad.
 
 ---
 
 ## 6. Formato de salida
 
 ```markdown
-| ID | Qué puede fallar | Consecuencia | Reglas | I | Justificación I | P | Señales (cita) | Score | Nivel | Estado |
+| ID | Qué puede fallar | Consecuencia | Reglas | Impacto | Justificación del impacto | Probabilidad | Señales de probabilidad (cita) | Score | Nivel | Estado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| RSK-01 | … | … | R1, R2 | 5 | datos personales | 4 | orden de herramientas (R1); texto libre; adversarial; SUP-03 | 20 | Crítico | propuesto |
+| RSK-01 | … | … | R1, R2 | 5 | datos de un tercero expuestos sin control humano | 4 | orden de herramientas (R1); texto libre; adversarial; SUP-03 | 20 | Crítico | propuesto |
 ```
 
-`Estado`: `propuesto` hasta que el QA confirma, luego `confirmado`. Si el QA ajusta I o P, queda `ajustado por QA: {motivo}`.
+Las columnas llevan siempre el nombre completo (Impacto, Probabilidad, Justificación del impacto); nunca abreviaturas como I o P.
+
+`Estado`: `propuesto` hasta que el QA confirma, luego `confirmado`. Si el QA ajusta el impacto o la probabilidad, queda `ajustado por QA: {motivo}`. Si aplica el tope por pregunta abierta, se agrega `tope Alto por Q-NN`.
 
 ---
 
@@ -98,3 +113,7 @@ Cada punto se justifica con una cita: regla, herramienta, `SUP-NN` o turno del p
 - Un riesgo que repite el texto de la regla.
 - Escalas mezcladas (P0–P3, High/Low). Solo 1–5 y Crítico/Alto/Medio/Bajo.
 - Sumar la señal "defecto observado en el piloto" sin el análisis manual del QA.
+- Más de un tercio de los riesgos en Crítico sin haber pasado la calibración del impacto.
+- Un riesgo en Crítico cuyo resultado esperado depende de una `Q-NN` abierta.
+- Referencias internas (§N) o columnas abreviadas (I, P) en el artefacto.
+- Leyes, entidades o datos que no están en `docs/contexto-abi.md` ni en la estructura de `data/conversations.json`.
