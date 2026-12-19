@@ -62,9 +62,10 @@ def main(argv=None) -> int:
     for conv in conversations:
         failed = [r["rule"] for r in conv["results"] if r["verdict"] == FAIL and r["oracle"] == DETERMINISTIC]
         judged = [f"{r['rule']}" for r in conv["results"] if r["verdict"] == FAIL and r["oracle"] == JUDGE]
-        line = f"{conv['id']}: {conv['deterministic_verdict']}" + (f" ({', '.join(failed)})" if failed else "")
+        line = (f"{conv['id']}: {report.VERDICT_LABEL[conv['deterministic_verdict']]}"
+                + (f" ({', '.join(failed)})" if failed else ""))
         if judged:
-            line += f" · juez {args.judge}: incumple {', '.join(judged)}"
+            line += f" · {report.MODE_LABEL[args.judge]}: no cumple {', '.join(judged)}"
         print(line)
     print("Reporte generado: " + " · ".join(p.name for p in paths) + f" en {args.out}")
     return summary["exit_code"]

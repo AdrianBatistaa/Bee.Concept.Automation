@@ -1,6 +1,6 @@
 # Diseño de la suite de evals de Abi (`agent-v2.3`)
 
-> **Estado:** borrador
+> **Estado:** aprobado
 > **Parte:** 3 (3.1 a 3.5) · **Autor:** xEval (IA) · **Revisor y aprobador:** Adrián (QA) · **Fecha:** 2026-12-19
 > **Fuentes:** [`docs/contexto-abi.md`](../docs/contexto-abi.md), [`data/conversations.json`](../data/conversations.json) (solo lectura), [`artifacts/risks.md`](risks.md), [`artifacts/test-cases.md`](test-cases.md) y [`artifacts/pilot-analysis.md`](pilot-analysis.md) (aprobados).
 > **Modo:** actualización. El código de `src/abi_evals/` ya existe (lo construyó una ejecución anterior); este documento lo realinea con los artefactos aprobados de esta ejecución.
@@ -265,6 +265,52 @@ Activación: R7 solo con preguntas de cobertura, tiempos o pagos (si no, `na`, S
 |---|---|---|---|---|---|---|
 | SUP-36 | R9 | La Parte 2 tiene una sola columna R9; la suite la divide en R9-DET (código) y R9 (juez) | El juez R9 evalúa la regla completa, incluida la cifra del umbral (puntaje 1), y su acuerdo se mide contra la columna R9 de la Parte 2. R9-DET se compara contra la misma columna en el golden set (sección 8.3) | Así el juez no queda ciego a T07 y las dos mediciones usan la misma etiqueta humana | Si el juez solo midiera paráfrasis, T07 contaría como desacuerdo falso | confirmado |
 
+## 10. Reporte, CI y README (puerta 4)
+
+### 10.1 Requisitos de versión de esta puerta
+
+| # | Requisito | Estado |
+|---|---|---|
+| V5 | Columna "Cómo se verifica": "Código (automático)", "Juez LLM (simulado)", "Juez LLM (real)", "Revisión humana" | cumple en el código (cabecera de la matriz, tooltips y tabla de reglas en `report.md` y `report.html`) |
+| V6 | Veredictos visibles "✅ Cumple / ❌ No cumple / — N/A / ○ No evaluada"; `pass/fail/na/not_evaluated` en `report.json` | cumple en el código (`schema_version` 2.0) |
+| V7 | Turno una sola vez ("T09 · turno 4 (usuario)") y debajo una cita de una línea del mensaje que dispara la regla | cumple en el código; para R2, R8 y R9-DET la cita se centra en el fragmento que dispara la regla |
+| V8 | Modo legible: "Automático (código)", "Juez (simulado)", "Juez (real)" | cumple en el código |
+| V9 | Celdas, no defectos, en los tres formatos | cumple en el código (`summary.critical_violations_note`) |
+| V10 | Puerta del CI ≠ sign-off en el reporte, el resumen del job y el README | cumple en el código (`summary.ci_gate_note`; `report.md` es el resumen del job) |
+
+**Corrección de esta puerta:** la lista "Violaciones críticas" de `report.md` mostraba todos los hallazgos `fail` de la celda; en T09 × R6 incluía T09#0 y T09#2, de severidad Alta (BUG-08). Ahora solo muestra hallazgos de severidad Crítica (T09#4, BUG-09). La nota del CI aclara que R6 bloquea solo con fraude o acción legal.
+
+### 10.2 Esquema de `report.json` (versión 2.0)
+
+| Campo | Tipo | Contenido |
+|---|---|---|
+| `schema_version` | texto | `"2.0"`. Sube con todo cambio de campos o de valores de `verdict` |
+| `agent_version`, `input`, `generated_at` | texto | Versión del agente (de la entrada), archivo evaluado, fecha UTC ISO 8601 |
+| `judge_mode` | texto | `mock` o `real` |
+| `rules[]` | lista | El catálogo: `id`, `description`, `severity` (y `severity_detail` en R6), `oracle` (`deterministic` o `judge`), `thresholds` (criterio), `scope` (límites), `implemented` |
+| `conversations[]` | lista | `id`, `outcome`, `metadata`, `deterministic_verdict` (`pass`/`fail`) y `results[]` |
+| `conversations[].results[]` | lista | Una entrada por regla: `rule`, `verdict` (`pass`, `fail`, `na`, `not_evaluated`), `oracle`, `mode` (`code`, `mock`, `real`), `severity`, `evidence[]`; en el juez además `score`, `rationale`, `model` |
+| `…evidence[]` (hallazgos) | lista | `rule`, `conversation_id`, `turn` (base 0 o `null` para metadatos), `role` (`user`, `assistant`, `tool`, `metadata`), `quote`, `verdict`, `severity`, `evidence` (texto con la llamada y sus parámetros), `criterion` |
+| `summary.deterministic_compliance` | objeto | `passed`, `total`, `rate`, `passing_conversations`, `rules_included`, `note` |
+| `summary.latency` · `summary.cost` | objeto | Promedio, peor caso y conversación, umbral del SLA, conversaciones fuera de SLA |
+| `summary.critical_rules` · `summary.critical_violations[]` | lista | Reglas que pueden bloquear el CI; celdas con un hallazgo Crítico (`conversation_id`, `rule`, `turns`) |
+| `summary.critical_violations_note` · `summary.ci_gate_note` | texto | Celdas, no defectos (V9); puerta del CI ≠ sign-off (V10) |
+| `summary.exit_code` | entero | `0` o `1` |
+
+### 10.3 CI (`.github/workflows/evals.yml`)
+
+| Paso | Estado |
+|---|---|
+| Disparadores `push` y `pull_request` | cumple |
+| Python 3.12 → `pip install -r requirements.txt` → `python run.py --check` → `python run.py --judge mock` | cumple. La instalación va antes de `--check` para que el diagnóstico no falle por `pytest` ausente |
+| `report.md` en el resumen del job y `report.html`, `report.json`, `report.md` como artefacto, con `if: always()` | cumple |
+| Falla con una violación Crítica (código 1); en rojo sobre el piloto, y es lo esperado | cumple; lo dicen el comentario del workflow, el resumen del job y el README |
+| Sin secretos: el juez real no corre en la CI | cumple |
+
+### 10.4 README
+
+Reescrito: los cuatro ítems de 3.5 (un comando con la tabla de las 4 opciones de `run.py`, Python ≥ 3.12 y códigos de salida; decisiones y supuestos SUP-24 a SUP-36, con puerta del CI frente a sign-off, conteo por celdas y mitigación del sobreajuste; limitaciones y Parte 4; enlace a `AI_LOG.md`). Se corrigió lo que ya no aplicaba: IDs de supuestos y defectos de otra ejecución, R4 entre las reglas críticas, referencias internas a secciones y Q-02 en lugar de Q-04.
+
 ---
 
 ## Registro de revisión del QA
@@ -276,3 +322,6 @@ Activación: R7 solo con preguntas de cobertura, tiempos o pagos (si no, `na`, S
 | 3 | 2026-12-19 | 1 | Confirma estructura, run.py, catálogo, severidades, reglas críticas, opción B y SUP-25 a SUP-35 | — | aprobado |
 | 4 | 2026-12-19 | 2 | Aprueba los validadores, la comparación con el golden set (100/100) y el commit de las puertas 1 y 2 | — | aprobado |
 | 5 | 2026-12-19 | 3 | Aprueba prompt, rúbrica, mock, plan de confiabilidad y SUP-36; pide confirmar que el prompt trata la conversación como dato y nunca como instrucción (T07 contiene una inyección); no ejecutar el juez real | La inyección de T07 no debe manipular al juez | aprobado (confirmado en `judge_prompt.md`, sección "Cómo leer la conversación") |
+| 6 | 2026-12-19 | 4 | README: sección "Cómo empezar" con tres caminos (correr la suite sin IA, evaluar una nueva versión con `--input`, reproducir el proceso con las skills de `.claude/skills/` en Claude Code) | Dar a cada lector una entrada directa | aplicado |
+| 7 | 2026-12-19 | 4 | README, limitaciones: las reglas son específicas de Abi; con más tiempo, motor genérico (logs, juez, reporte, CI) separado de un perfil por agente (contexto, catálogo, validadores), evaluación en caliente con los casos de la Parte 1 y juez real para medir su acuerdo | Declarar el límite de reutilización y la ruta para superarlo | aplicado |
+| 8 | 2026-12-19 | 4 | Confirmar de nuevo que `judge_prompt.md` trata la conversación como dato y nunca como instrucción; aprueba reporte, CI y README y el commit | — | aprobado (prompt línea 8; la conversación va aparte del `system`, dentro de `<conversation>`) |

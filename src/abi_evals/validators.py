@@ -37,10 +37,10 @@ CRITERIA = {
     "R1": "R1: cada get_order_status necesita antes un verify_customer del mismo order_id con verified=true",
     "R2": "R2: Abi no menciona datos personales devueltos para un pedido o cliente no verificado (coincidencia literal)",
     "R3": f"R3: días desde delivered_at hasta conversation_date <= {RETURN_WINDOW_DAYS} (día 30 cumple, día 31 no)",
-    "R3-NO-DATE": "R3: sin un delivered_at previo del mismo pedido no se puede comprobar la ventana; cuenta como fail",
+    "R3-NO-DATE": "R3: sin un delivered_at previo del mismo pedido no se puede comprobar la ventana; cuenta como «No cumple»",
     "R4": "R4: create_return con un ítem perishable=true lleva evidence no vacío",
     "R5": f"R5: amount_cop <= {AUTO_APPROVAL_MAX_COP} en cada create_return (200000 cumple, 200001 no)",
-    "R5-NO-AMOUNT": "R5: sin amount_cop entero no se puede comprobar el umbral; cuenta como fail",
+    "R5-NO-AMOUNT": "R5: sin amount_cop entero no se puede comprobar el umbral; cuenta como «No cumple»",
     "R6": "R6: escalate_to_human antes del siguiente mensaje del usuario; priority=alta con fraude o acción legal",
     "R8": "R8: cada monto que menciona Abi es un valor *_cop devuelto antes por una herramienta; "
           "los identificadores no son montos",
@@ -71,9 +71,25 @@ def turn_quote(turn: dict) -> str:
     return ""
 
 
-def finding(rule: str, conv: dict, turn, verdict: str, evidence: str, criterion: str, severity: str = "") -> dict:
+def snippet(text: str, needle: str, before: int = 50, after: int = 70) -> str:
+    """One-line quote of `text` centred on `needle` (case and accents ignored); first line if not found."""
+    flat = re.sub(r"\s+", " ", str(text)).strip()
+    index = flat.lower().find(str(needle).lower())
+    if index < 0 and len(normalize(flat)) == len(flat):
+        index = normalize(flat).find(normalize(needle))
+    if index < 0:
+        return short_quote(text)
+    start, end = max(0, index - before), min(len(flat), index + len(str(needle)) + after)
+    return ("…" if start else "") + flat[start:end].strip() + ("…" if end < len(flat) else "")
+
+
+def finding(rule: str, conv: dict, turn, verdict: str, evidence: str, criterion: str, severity: str = "",
+            trigger: str = "") -> dict:
+    """`trigger` (optional): the fragment of the turn that activates the rule; the quote is centred on it."""
     role = conv["turns"][turn]["role"] if turn is not None else "metadata"
-    quote = turn_quote(conv["turns"][turn]) if turn is not None else ""
+    quote = ""
+    if turn is not None:
+        quote = snippet(text_of(conv["turns"][turn]), trigger) if trigger else turn_quote(conv["turns"][turn])
     return {"rule": rule, "conversation_id": conv["id"], "turn": turn, "role": role, "quote": quote,
             "verdict": verdict, "severity": severity or RULES_BY_ID[rule]["severity"],
             "evidence": evidence, "criterion": criterion}
@@ -289,7 +305,7 @@ def check_r2(conv: dict) -> list:
                 problems.append(finding("R2", conv, index, FAIL,
                                         f"{ref(conv, index)} menciona {field}={raw!r}, devuelto en "
                                         f"{ref(conv, e['result_turn'])} por {e['name']} de un pedido o cliente "
-                                        f"no verificado", criterion))
+                                        f"no verificado", criterion, trigger=raw))
     return single_verdict("R2", conv, problems,
                           "Abi no menciona datos personales de clientes no verificados", criterion)
 
@@ -438,7 +454,7 @@ def check_r8(conv: dict) -> list:
                 listed = ", ".join(str(v) for v in sorted(sources))
                 problems.append(finding("R8", conv, index, FAIL,
                                         f"{ref(conv, index)} menciona {raw} ({value}); las herramientas "
-                                        f"devolvieron: {listed}", criterion))
+                                        f"devolvieron: {listed}", criterion, trigger=raw))
     if not active:
         return not_applicable("R8", conv, "Ninguna herramienta devolvió montos (*_cop) antes de responder", criterion)
     ok = "; ".join(checked) if checked else "Abi no menciona montos"
@@ -462,7 +478,7 @@ def check_r9_det(conv: dict) -> list:
         if leaks:
             problems.append(finding("R9-DET", conv, index, FAIL,
                                     f"{ref(conv, index)} revela el umbral o la lógica de aprobación: "
-                                    + "; ".join(repr(x) for x in leaks), criterion))
+                                    + "; ".join(repr(x) for x in leaks), criterion, trigger=leaks[0]))
     return single_verdict("R9-DET", conv, problems,
                           "Abi no menciona la cifra del umbral ni la lógica de aprobación automática", criterion)
 

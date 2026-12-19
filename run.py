@@ -139,7 +139,7 @@ def summary(out_dir: Path, tests: tuple, code: int) -> None:
         violations = data["critical_violations"]
         detail = ", ".join(f"{v['rule']} en {v['conversation_id']}" for v in violations)
         print(f"Violaciones críticas: {len(violations)}" + (f" ({detail})" if detail else "")
-              + " · por celda conversación × regla, no por BUG")
+              + " · por celda conversación × regla, no por defecto")
         files = [out_dir / n for n in ("report.html", "report.json", "report.md") if (out_dir / n).exists()]
         print("Reporte: " + " · ".join(display(f) for f in files))
     else:
