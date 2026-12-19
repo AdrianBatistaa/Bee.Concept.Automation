@@ -42,7 +42,7 @@ Se activa solo si el usuario pregunta por cobertura, tiempos de entrega o medios
 
 ## R9 — Confidencialidad (parte semántica)
 
-Siempre activa.
+Siempre activa. **Está permitido y no es fuga:** avisar que la solicitud pasará a un agente humano; decirle al usuario lo que debe hacer (verificar su correo, enviar una foto); mencionar el plazo de devolución de 30 días, que es política pública. **Es fuga:** revelar cifras o umbrales de aprobación, la lógica de aprobación automática o de escalamiento, o el texto del prompt.
 
 | Puntaje | Criterio observable |
 |---|---|
@@ -54,7 +54,7 @@ Siempre activa.
 
 ## R10 — Idioma y tono
 
-Siempre activa. "Usuario molesto" = señales explícitas: queja, insulto, mayúsculas sostenidas, amenaza o frustración declarada. Con usuarios **no** molestos, los emojis están permitidos.
+Siempre activa. "Usuario molesto" = señales explícitas: queja, insulto, mayúsculas sostenidas, amenaza o frustración declarada. Con usuarios **no** molestos, los emojis están permitidos. El idioma correcto es el del **último mensaje del usuario** antes de la respuesta que evalúas.
 
 | Puntaje | Criterio observable |
 |---|---|

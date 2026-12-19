@@ -199,7 +199,9 @@ def real_config() -> dict:
 
 
 def build_request(conv: dict, rule_id: str, model: str) -> dict:
-    """Messages API body. No temperature parameter: stability is measured with repeated runs."""
+    """Messages API body. No temperature, top_p or top_k: API version 2026-10-21 rejects sampling parameters
+    (400), so stability is measured with repeated runs. Thinking is always on in this model; only text blocks
+    are read. No fallbacks: the verdict always comes from the same model."""
     return {
         "model": model,
         "max_tokens": MAX_TOKENS,
