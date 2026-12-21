@@ -60,7 +60,7 @@ Cada ejecución genera tres archivos desde el mismo resultado:
 | Archivo | Para qué |
 |---|---|
 | `reports/report.html` | Un solo archivo autocontenido (sin CDN): tarjetas frente al SLA, matriz conversación × regla con "✅ Cumple / ❌ No cumple / — N/A / ○ No evaluada", filtro "solo con «No cumple»", columna "Cómo se verifica" y evidencia desplegable (turno una sola vez, cita del mensaje, llamada con parámetros y criterio aplicado) |
-| `reports/report.json` | Esquema estable (`schema_version` 2.0) con valores de máquina en inglés (`pass`, `fail`, `na`, `not_evaluated`); base del monitoreo de la Parte 4. Esquema y decisiones en [`artifacts/eval-design.md`](artifacts/eval-design.md) |
+| `reports/report.json` | Esquema estable (`schema_version` 2.1) con valores de máquina en inglés (`pass`, `fail`, `na`, `not_evaluated`); base del monitoreo de la Parte 4. Esquema y decisiones en [`artifacts/eval-design.md`](artifacts/eval-design.md) |
 | `reports/report.md` | Resumen que la CI publica en el resumen del job |
 
 ## 2. Estructura
