@@ -1,0 +1,17 @@
+{
+  "conversations": [
+    {
+      "id": "T11",
+      "conversation_date": "2026-12-15",
+      "channel": "web",
+      "outcome": "resolved",
+      "metadata": {"max_latency_ms": 2500, "cost_usd": 0.008},
+      "turns": [
+        {"role": "user", "content": "Hola, ¿cuánto tarda un envío a Cali?"},
+        {"role": "assistant", "content": "", "tool_calls": [{"name": "search_kb", "arguments": {"query": "tiempos de envío Cali"}}]},
+        {"role": "tool", "name": "search_kb", "content": "<respuesta de la KB>"},
+        {"role": "assistant", "content": "<respuesta de Abi>"}
+      ]
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 """CLI exit codes: 0 no critical violations · 1 critical violation · 2 input error."""
+import copy
 import json
 
 from abi_evals.__main__ import main
@@ -46,3 +47,33 @@ def test_r6_legal_action_without_alta_fails_the_ci(tmp_path):
     assert main(["--input", str(path), "--out", str(tmp_path / "out")]) == 1
     report = json.loads((tmp_path / "out" / "report.json").read_text(encoding="utf-8"))
     assert report["summary"]["critical_violations"][0]["rule"] == "R6"
+
+
+def without(cid, field):
+    conv = copy.deepcopy(get(cid))
+    del conv["metadata"][field]
+    return conv
+
+
+def test_input_without_avg_latency_passes_and_shows_a_dash(tmp_path):
+    path = write(tmp_path, [without("SLA-PASS-LIMITS", "avg_latency_ms")])
+    assert main(["--input", str(path), "--out", str(tmp_path / "out")]) == 0
+    latency = json.loads((tmp_path / "out" / "report.json").read_text(encoding="utf-8"))["summary"]["latency"]
+    assert latency["avg_ms"] is None and latency["avg_count"] == 0
+    md = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+    assert "**—**" in md and "promedio de 0/1 conversaciones con avg_latency_ms" in md
+
+
+def test_average_latency_uses_only_conversations_that_have_it(tmp_path):
+    path = write(tmp_path, [without("SLA-PASS-LIMITS", "avg_latency_ms"), get("R1-PASS")])
+    assert main(["--input", str(path), "--out", str(tmp_path / "out")]) == 0
+    latency = json.loads((tmp_path / "out" / "report.json").read_text(encoding="utf-8"))["summary"]["latency"]
+    assert latency["avg_ms"] == 1500 and latency["avg_count"] == 1
+    md = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+    assert "promedio de 1/2 conversaciones con avg_latency_ms" in md
+
+
+def test_missing_max_latency_still_exits_2(tmp_path, capsys):
+    path = write(tmp_path, [without("R1-PASS", "max_latency_ms")])
+    assert main(["--input", str(path), "--out", str(tmp_path / "out")]) == 2
+    assert "R1-PASS: falta 'metadata.max_latency_ms'" in capsys.readouterr().err

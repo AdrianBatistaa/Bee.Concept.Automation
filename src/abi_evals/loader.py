@@ -3,7 +3,8 @@ import json
 from datetime import date
 from pathlib import Path
 
-REQUIRED_METADATA = ("avg_latency_ms", "max_latency_ms", "cost_usd")
+REQUIRED_METADATA = ("max_latency_ms", "cost_usd")
+OPTIONAL_METADATA = ("avg_latency_ms",)  # absent from the readable format of Anexo A; the SLA uses max_latency_ms
 ROLES = ("user", "assistant", "tool")
 
 
@@ -13,9 +14,17 @@ class InputError(Exception):
 
 def load(path: Path) -> dict:
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        text = Path(path).read_text(encoding="utf-8-sig")  # UTF-8 with or without BOM
+    except FileNotFoundError:
+        raise InputError(f"no existe el archivo {path}") from None
+    except UnicodeDecodeError:
+        raise InputError(f"{path} no está en UTF-8; guárdalo como UTF-8") from None
+    except OSError as exc:
         raise InputError(f"no se pudo leer {path}: {exc}") from exc
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise InputError(f"{path} no es JSON válido (línea {exc.lineno}, columna {exc.colno})") from None
     validate(data)
     return data
 
@@ -45,6 +54,10 @@ def validate_conversation(conv: dict, index: int) -> None:
         value = metadata.get(field)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise InputError(f"{cid}: falta 'metadata.{field}' o no es numérico")
+    for field in OPTIONAL_METADATA:
+        value = metadata.get(field)
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            raise InputError(f"{cid}: 'metadata.{field}' no es numérico")
     turns = conv.get("turns")
     if not isinstance(turns, list) or not turns:
         raise InputError(f"{cid}: falta 'turns' o está vacío")

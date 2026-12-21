@@ -14,6 +14,8 @@ __pycache__/
 
 # Salidas generadas por la suite y Playwright
 reports/
+artifacts/live/
+data/conversations2.json
 test-results/
 playwright-report/
 blob-report/

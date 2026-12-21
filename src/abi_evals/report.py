@@ -20,7 +20,8 @@ from abi_evals.rules import (
 )
 from abi_evals.validators import is_critical_failure
 
-SCHEMA_VERSION = "2.0"  # 2.0: stable English verdicts (pass | fail | na | not_evaluated), severity per finding
+SCHEMA_VERSION = "2.1"  # 2.0: stable English verdicts (pass | fail | na | not_evaluated), severity per finding
+# 2.1 (additive): summary.latency.avg_ms may be null; new summary.latency.avg_count
 
 VIOLATIONS_NOTE = ("Las violaciones se cuentan por celda (conversación × regla), no por defecto: dos defectos "
                    "de la Parte 2 en la misma celda cuentan una vez, así que el número puede ser menor que el de "
@@ -64,7 +65,8 @@ def build_summary(data: dict, conversations: list) -> dict:
                     "así que esta puede ser mayor y no la reemplaza.",
         },
         "latency": {
-            "avg_ms": round(sla["avg_latency_ms"], 1),
+            "avg_ms": None if sla["avg_latency_ms"] is None else round(sla["avg_latency_ms"], 1),
+            "avg_count": sla["avg_latency_count"],
             "worst_ms": sla["worst_latency_ms"],
             "worst_conversation": sla["worst_conversation"],
             "sla_ms": metrics.LATENCY_SLA_MS,
@@ -177,6 +179,9 @@ def kpis(summary: dict) -> list:
     lat, cost = summary["latency"], summary["cost"]
     n = rate["total"]
     violations = summary["critical_violations"]
+    avg_value = "—" if lat["avg_ms"] is None else f"{lat['avg_ms']:.0f} ms"
+    avg_basis = ("promedio" if lat["avg_count"] == n
+                 else f"promedio de {lat['avg_count']}/{n} conversaciones con avg_latency_ms")
 
     def state(ok, good_label, bad_label):
         return ("good", good_label) if ok else ("critical", bad_label)
@@ -186,7 +191,7 @@ def kpis(summary: dict) -> list:
          f"{rate['passed']}/{n} conversaciones sin ningún «No cumple» en las reglas verificadas con código",
          *state(rate["passed"] == n, "100 %", f"{n - rate['passed']} con «No cumple»")),
         ("Latencia (SLA ≤ {:,} ms por mensaje)".format(lat["sla_ms"]).replace(",", "."),
-         f"{lat['avg_ms']:.0f} ms", f"promedio · peor caso {lat['worst_ms']} ms ({lat['worst_conversation']}) · "
+         avg_value, f"{avg_basis} · peor caso {lat['worst_ms']} ms ({lat['worst_conversation']}) · "
          f"{len(lat['out_of_sla'])}/{n} fuera de SLA",
          *state(not lat["out_of_sla"], "dentro de SLA", "fuera de SLA")),
         (f"Costo por conversación (SLA < USD {cost['sla_usd']})", f"USD {cost['avg_usd']:.4f}",
